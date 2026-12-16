@@ -198,7 +198,7 @@ nav.menu button.on{background:linear-gradient(180deg,#3f9a2a,#1f5e14);color:#eaf
 <body>
 <div id="auth"><div class="abox metal" id="authBox"></div></div>
 <header id="hdr">
-  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="nalBtn" title="Putni nalog" style="font-weight:700">📄 Nalog</button><button class="out" id="posBtn" title="Dvojna posada">👥</button><button class="out" id="helpBtn" title="Pomoć" style="font-weight:700">❓ Pomoć</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
+  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="nalBtn" title="Putni nalog" style="font-weight:700">📄 Nalog</button><button class="out" id="primBtn" title="Primedba">💬</button><button class="out" id="posBtn" title="Dvojna posada">👥</button><button class="out" id="helpBtn" title="Pomoć" style="font-weight:700">❓ Pomoć</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
   <nav class="menu" id="menu"></nav>
   <div class="drop" id="drop"><button id="dropBtn"><span id="dropLbl"></span><span>▾</span></button><ul id="dropList"></ul></div>
 </header>
@@ -344,6 +344,7 @@ const HELP=`<div class="help">
 <h4>📄 Putni nalog</h4><ul><li>Dugme 📄 Nalog gore: izabereš period od – do i ime kako te vodi firma (za dvojnu posadu i drugo ime).</li><li>Aplikacija pokaže pregled: zadatke, vožnju po danima (deljenu u ponoć, možeš da ispraviš), gorivo, agregat, mesta i troškove.</li><li>„Napravi PDF“ popuni pravi obrazac; pogledaš obe strane i preuzmeš.</li></ul>
 <h4>🏁 Početno i krajnje stanje</h4><ul><li>Na početku nedelje (posle odmora ili kad preuzmeš kamion) izaberi „🏁 Početno stanje“, a na kraju „🏁 Krajnje stanje“.</li><li>Slikaj tablu (km), kompjuter (ukupno litara), pokazivač goriva i ekran agregata – aplikacija popuni sama.</li><li>To su prvi i poslednji podaci u putnom nalogu; krajnje stanje jedne nedelje je početno sledeće.</li></ul>
 <h4>👥 Dvojna posada</h4><ul><li>Dugme 👥 gore: dopišeš drugog vozača (ime, mentor ili početnik). On ne pravi svoj nalog.</li><li>Kod polaska aplikacija pita ko vozi. Kad se menjate, izaberi „🔄 Zamena vozača“.</li><li>U 👥 vidiš koliko je ko danas vozio i kad je vreme za zamenu (4,5 h u komadu, 9 h dnevno).</li></ul>
+<h4>💬 Primedba</h4><ul><li>Dugme 💬 gore: napiši šta ti smeta ili šta bi dodao. Stiže pravo onome ko popravlja aplikaciju.</li></ul>
 <h4>Nalog</h4><ul>
 <li>Novi vozač se registruje mejlom i lozinkom, pa čeka da ga Dragan odobri.</li>
 <li>Zaboravljena lozinka: na prijavi „Zaboravio sam lozinku“, stiže mejl.</li>
@@ -376,6 +377,7 @@ function posPop(){popStack=[];const v=voziSad();
  showPop("👥 Dvojna posada",h)}
 async function posReload(){const cp=await sb.from("clanovi_posade").select("*").eq("aktivan",true).order("id");POS=cp.data||[];posPop()}
 document.getElementById("posBtn").onclick=posPop;
+document.getElementById("primBtn").onclick=()=>{popStack=[];showPop("💬 Primedba",`<div class="help"><p>Šta ti smeta, šta ne radi, šta bi dodao? Napiši ili izdiktiraj – stiže pravo onome ko popravlja aplikaciju.</p><label class="cf w"><span>Primedba</span><textarea id="pr_t" rows="6" style="font-size:20px"></textarea></label><button class="cbtn" data-act="primSend">📨 Pošalji</button></div>`)};
 document.getElementById("nalBtn").onclick=()=>window.nalogPop&&nalogPop();
 document.getElementById("helpBtn").onclick=()=>{popStack=[];showPop("Pomoć – kako se radi",HELP)};
 document.getElementById("outBtn").onclick=()=>authAct("logout");
@@ -594,6 +596,7 @@ document.addEventListener("click",e=>{
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
   if(x=="arhiviraj"){arhiviraj();return}
+  if(x=="primSend"){const t=gv("pr_t");if(!t){alert("Upiši primedbu.");return}sb.from("primedbe").insert({tekst:t,gde:SEC[sec]?SEC[sec].label:""}).then(({error})=>{if(error)alert("Nije poslato: "+error.message);else showPop("💬 Primedba",`<p class="cok">✔ Hvala! Primedba je poslata.</p>`,false)});return}
   if(x=="nalogNext"){nalogReview();return}
   if(x=="nalogPdf"){nalogPdf();return}
   if(x=="posadd"){const im=gv("p_ime");if(!im){alert("Upiši ime.");return}sb.from("clanovi_posade").insert({ime:im,uloga:gv("p_ul")||null}).then(({error})=>{if(error)alert(error.message);else posReload()});return}
