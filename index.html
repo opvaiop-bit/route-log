@@ -35,6 +35,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:li
 .hrow h1{margin:0;font-size:22px;letter-spacing:.06em;text-transform:uppercase;color:var(--g);text-shadow:0 0 8px #5dff3a88,2px 2px 0 #000;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arch{background:linear-gradient(180deg,#5a1a12,#2e0c08);color:#ffd9cf;border:1px solid var(--red);border-radius:4px;padding:8px 14px;font-weight:700;font-size:16px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;box-shadow:inset 0 1px 0 #ffffff22}
 .arch.on{background:var(--red);color:#fff}
+.rng{padding:14px;margin:10px 0;border-radius:6px;font-size:20px}.rng input{font-size:20px}
 .help h4{color:var(--g);font-size:22px;margin:18px 0 6px}.help p,.help li{font-size:20px;line-height:1.45}.help ul{padding-left:22px;margin:4px 0}
 .out{background:none;border:1px solid #46573f;border-radius:4px;padding:8px 10px;font-size:15px;color:var(--text2)}
 nav.menu{display:flex;gap:6px;padding:0 10px 10px;overflow-x:auto}
@@ -330,7 +331,7 @@ const HELP=`<div class="help">
 <h4>Pregled</h4><ul>
 <li>Gore u meniju biraš šta gledaš: zadaci, kilometraža, gorivo, troškovi…</li>
 <li>Dodirni stavku da vidiš sve podatke. Kod koordinata je „🧭 vodi me“ za navigaciju.</li>
-<li>🗄 Arhiviraj: kad završiš nedelju, pritisni ga i upiši datum od kog počinje nova. Sve starije prelazi u 📁 Arhivu, ništa se ne briše. Nezavršeni zadaci ostaju na vidiku.</li><li>📁 Arhiva prikazuje stare nedelje i turnuse.</li></ul>
+<li>🗄 Arhiviraj: kad završiš nedelju, pritisni ga i upiši datum od kog počinje nova. Sve starije prelazi u 📁 Arhivu, ništa se ne briše. Nezavršeni zadaci ostaju na vidiku.</li><li>📁 Arhiva prikazuje stare nedelje i turnuse. Na vrhu Arhive je i 📅 Period od – do: izabereš dva datuma i vidiš sve upise između njih.</li></ul>
 <h4>Ispravke</h4><ul>
 <li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
 <li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
@@ -401,12 +402,15 @@ function render(){
  let all=rowsOf(sec),ctx="";
  if(mode=="turnus"){all=all.filter(x=>x.d>=TURNUS_START||(x.r._t=="zadaci"&&!x.r.done&&!x.r.otkazan&&!x.r.obrisano));ctx=`<div class="ctx"><span>${TURNUS_START>"1901"?`Tekuće od <b>${dS(TURNUS_START)}</b>`:"Svi upisi"}</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
  else{
+  if(arch.range){const[ra,rb]=arch.range;all=all.filter(x=>x.d>=ra&&x.d<=rb);ctx=`<div class="ctx"><span>Period <b>${dS(ra)} – ${dS(rb)}</b></span><span class="sp"></span><button data-act="archhome">← Arhiva</button></div>`}
+  else{
   if(!arch.turn){L.innerHTML=pickTurn();closeDetail();return}
   const[a,b]=arch.turn;
   if(!arch.week&&!arch.day){L.innerHTML=pickWeek(a,b);closeDetail();return}
   all=all.filter(x=>x.d>=a&&x.d<=b);
   if(arch.day){all=all.filter(x=>x.d==arch.day);ctx=crumb(`Dan <b>${dS(arch.day)}</b>`)}
   else{const e=iso(plus(dt(arch.week),6));all=all.filter(x=>x.d>=arch.week&&x.d<=e);ctx=crumb(`Nedelja <b>${weekNo(dt(arch.week))}</b> · ${dS(arch.week)} – ${dS(e)}`)}
+}
  }
  all.sort((x,y)=>y.d.localeCompare(x.d));
  const s=SEC[sec];
@@ -422,10 +426,11 @@ function render(){
  if(cur)openDetail(cur,false);
 }
 function crumb(x){const[a,b]=arch.turn;return `<div class="ctx"><span>Arhiva · turnus ${dS(a)} – ${dS(b)} · ${x}</span><span class="sp"></span><button data-act="weeks">← Nedelje</button></div>`}
+const RANGE=`<div class="rng metal"><b>📅 Period od – do</b><div class="crow"><label class="cf"><span>Od</span><input type="date" id="r_od"></label><label class="cf"><span>Do</span><input type="date" id="r_do"></label></div><button class="cbtn" data-act="range">Prikaži period</button></div>`;
 function pickTurn(){
  const t=turnusi();
- if(!t.length)return `<div class="ctx"><span>Arhiva</span><span class="sp"></span><button data-act="home">← Tekući turnus</button></div><div class="items metal"><div class="empty">U arhivi još nema ranijih turnusa.</div></div>`;
- return `<div class="ctx"><span>Arhiva: izbor <b>turnusa</b></span><span class="sp"></span><button data-act="home">← Tekući turnus</button></div><div class="pick">`+
+ if(!t.length)return `<div class="ctx"><span>Arhiva</span><span class="sp"></span><button data-act="home">← Tekući turnus</button></div>`+RANGE+`<div class="items metal"><div class="empty">U arhivi još nema ranijih turnusa.</div></div>`;
+ return `<div class="ctx"><span>Arhiva: izbor <b>turnusa</b></span><span class="sp"></span><button data-act="home">← Tekući turnus</button></div>`+RANGE+`<div class="pick">`+
   t.map(([a,b])=>{const n=(DB.zadaci||[]).filter(r=>{const d=toISO(r.pu_date);return d&&d>=a&&d<=b}).length;
    const km=(DB.kilometraza||[]).filter(r=>{const d=toISO(r.date);return d&&d>=a&&d<=b}).map(r=>parseFloat(String(r.km||"").replace(",","."))).filter(n=>n>1000);
    const dist=km.length>1?Math.round(Math.max(...km)-Math.min(...km)):0;
@@ -549,6 +554,8 @@ document.addEventListener("click",e=>{
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
   if(x=="arhiviraj"){arhiviraj();return}
+  if(x=="range"){const ra=gv("r_od"),rb=gv("r_do");if(!ra||!rb){alert("Izaberi oba datuma.");return}arch={turn:null,week:null,day:null,range:ra<=rb?[ra,rb]:[rb,ra]};cur=null;render();return}
+  if(x=="archhome"){arch={turn:null,week:null,day:null};cur=null;render();return}
   if(x=="home"){mode="turnus";arch={turn:null,week:null,day:null};render()}
   if(x=="turns"){arch={turn:null,week:null,day:null};render()}
   if(x=="weeks"){arch.week=null;arch.day=null;cur=null;closeDetail();render()}
