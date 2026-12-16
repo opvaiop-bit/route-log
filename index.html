@@ -217,7 +217,8 @@ const SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let TURNUS_START="1900-01-01";
 const GAP_DAYS=5;
-let ME=null;
+let ME=null,ARH=[];
+const inArh=d=>ARH.some(a=>d>=a.od_datum&&d<=a.do_datum);
 
 const SEC={
  zadaci:{label:"Zadaci",tables:["zadaci"],date:r=>r.pu_date,two:true,
@@ -331,7 +332,7 @@ const HELP=`<div class="help">
 <h4>Pregled</h4><ul>
 <li>Gore u meniju biraš šta gledaš: zadaci, kilometraža, gorivo, troškovi…</li>
 <li>Dodirni stavku da vidiš sve podatke. Kod koordinata je „🧭 vodi me“ za navigaciju.</li>
-<li>🗄 Arhiviraj: kad završiš nedelju, pritisni ga i upiši datum od kog počinje nova. Sve starije prelazi u 📁 Arhivu, ništa se ne briše. Nezavršeni zadaci ostaju na vidiku.</li><li>📁 Arhiva prikazuje stare nedelje i turnuse. Na vrhu Arhive je i 📅 Period od – do: izabereš dva datuma i vidiš sve upise između njih.</li></ul>
+<li>🗄 Arhiviraj: biraš „sve završeno do danas“ ili sam izabereš period od – do. Ništa se ne briše, a nezavršeni zadaci ostaju na vidiku.</li><li>U 📁 Arhivi, pod „Moje arhive“, stoje periodi tačno onako kako si ih arhivirao. Dodirni period da vidiš njegove upise.</li><li>📁 Arhiva prikazuje stare nedelje i turnuse. Na vrhu Arhive je i 📅 Period od – do: izabereš dva datuma i vidiš sve upise između njih.</li></ul>
 <h4>Ispravke</h4><ul>
 <li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
 <li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
@@ -360,6 +361,7 @@ async function load(){
   const res=await Promise.all(tabs.map(t=>sb.from(t).select("*").eq("obrisano",false).limit(5000)));
   tabs.forEach((t,i)=>{if(res[i].error)throw res[i].error;DB[t]=(res[i].data||[]).map(r=>({...r,_t:t}))});
   const u=await sb.from("ulazi").select("*").limit(5000);DB.ulazi=u.data||[];
+  const ar=await sb.from("arhive").select("*").order("od_datum",{ascending:false});ARH=ar.data||[];
  }catch(e){document.getElementById("list").innerHTML=`<div class="empty">Baza se ne učitava: ${esc(e.message)}. Proveri internet i osveži stranicu.</div>`;return}
  render();
 }
@@ -367,12 +369,18 @@ async function supa(t,body,method="POST",q=""){
  if(method=="PATCH"){const id=decodeURIComponent(q.split("eq.")[1]||"");const{data,error}=await sb.from(t).update(body).eq("id",id).select("id");if(error)throw error;if(!data||!data.length)throw new Error("upis nije pronađen ili nemaš pravo da ga menjaš");return data}
  const{data,error}=await sb.from(t).insert(body).select("id");if(error)throw error;return data}
 function rowsOf(k){const s=SEC[k];return s.tables.flatMap(t=>DB[t]||[]).map(r=>({r,d:toISO(s.date(r))})).filter(x=>x.d)}
-async function arhiviraj(){
- const t=new Date(),def=dS(t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0"));
- const v=prompt("Od kog datuma počinje tekući deo?\nSve upisano PRE tog datuma ide u Arhivu (ništa se ne briše).\nOtvoreni zadaci ostaju vidljivi.\n\nDatum (dd.mm.gg):",def);
- if(v==null)return;const d=toISO(v);if(!d){alert("Datum nije prepoznat. Upiši npr. "+def);return}
- const{error}=await sb.rpc("arhiviraj",{p_od:d});if(error){alert("Nije uspelo: "+error.message);return}
- TURNUS_START=d;cur=null;closeDetail();render()}
+function arhiviraj(){popStack=[];
+ showPop("Arhiviranje",`<p class="chint" style="font-size:20px">U arhivu idu završeni i otkazani zadaci i svi ostali upisi iz izabranog perioda. Ništa se ne briše. Nezavršeni zadaci ostaju na vidiku.</p>
+ <button class="cbtn" data-act="arhAll">🗄 Arhiviraj sve završeno do danas</button>
+ <div class="rng metal"><b>ili izaberi period sam</b><div class="crow"><label class="cf"><span>Od</span><input type="date" id="a_od"></label><label class="cf"><span>Do</span><input type="date" id="a_do"></label></div>
+ <label class="cf"><span>Naziv (nije obavezno), npr. „nedelja 50“</span><input id="a_op"></label>
+ <button class="cbtn" data-act="arhPer">🗄 Arhiviraj ovaj period</button></div>`)}
+async function arhSave(od,dd,op){
+ if(od>dd)[od,dd]=[dd,od];
+ const{error}=await sb.from("arhive").insert({od_datum:od,do_datum:dd,opis:op||null});
+ if(error){alert("Nije uspelo: "+error.message);return}
+ const ar=await sb.from("arhive").select("*").order("od_datum",{ascending:false});ARH=ar.data||[];
+ popStack=[];showPop("Arhivirano",`<p class="cok">✔ Period ${dS(od)} – ${dS(dd)} je u arhivi.</p><p class="chint">Naći ćeš ga u 📁 Arhivi pod „Moje arhive“.</p>`);cur=null;closeDetail();render()}
 function turnusi(){
  const ds=[...new Set(Object.keys(SEC).flatMap(rowsOf).concat((DB.kilometraza||[]).map(r=>({d:toISO(r.date)}))).map(x=>x.d).filter(d=>d&&d<TURNUS_START))].sort();
  const out=[];let s=null,p=null;
@@ -400,7 +408,7 @@ function render(){
  menu();setHH();
  const L=document.getElementById("list");
  let all=rowsOf(sec),ctx="";
- if(mode=="turnus"){all=all.filter(x=>x.d>=TURNUS_START||(x.r._t=="zadaci"&&!x.r.done&&!x.r.otkazan&&!x.r.obrisano));ctx=`<div class="ctx"><span>${TURNUS_START>"1901"?`Tekuće od <b>${dS(TURNUS_START)}</b>`:"Svi upisi"}</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
+ if(mode=="turnus"){all=all.filter(x=>(x.r._t=="zadaci"&&!x.r.done&&!x.r.otkazan)||!inArh(x.d));ctx=`<div class="ctx"><span>Tekući upisi (bez arhiviranih)</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
  else{
   if(arch.range){const[ra,rb]=arch.range;all=all.filter(x=>x.d>=ra&&x.d<=rb);ctx=`<div class="ctx"><span>Period <b>${dS(ra)} – ${dS(rb)}</b></span><span class="sp"></span><button data-act="archhome">← Arhiva</button></div>`}
   else{
@@ -428,13 +436,10 @@ function render(){
 function crumb(x){const[a,b]=arch.turn;return `<div class="ctx"><span>Arhiva · turnus ${dS(a)} – ${dS(b)} · ${x}</span><span class="sp"></span><button data-act="weeks">← Nedelje</button></div>`}
 const RANGE=`<div class="rng metal"><b>📅 Period od – do</b><div class="crow"><label class="cf"><span>Od</span><input type="date" id="r_od"></label><label class="cf"><span>Do</span><input type="date" id="r_do"></label></div><button class="cbtn" data-act="range">Prikaži period</button></div>`;
 function pickTurn(){
- const t=turnusi();
- if(!t.length)return `<div class="ctx"><span>Arhiva</span><span class="sp"></span><button data-act="home">← Tekući turnus</button></div>`+RANGE+`<div class="items metal"><div class="empty">U arhivi još nema ranijih turnusa.</div></div>`;
- return `<div class="ctx"><span>Arhiva: izbor <b>turnusa</b></span><span class="sp"></span><button data-act="home">← Tekući turnus</button></div>`+RANGE+`<div class="pick">`+
-  t.map(([a,b])=>{const n=(DB.zadaci||[]).filter(r=>{const d=toISO(r.pu_date);return d&&d>=a&&d<=b}).length;
-   const km=(DB.kilometraza||[]).filter(r=>{const d=toISO(r.date);return d&&d>=a&&d<=b}).map(r=>parseFloat(String(r.km||"").replace(",","."))).filter(n=>n>1000);
-   const dist=km.length>1?Math.round(Math.max(...km)-Math.min(...km)):0;
-   return `<button class="wk" data-turn="${a}|${b}"><span><span class="n">Turnus</span> ${dS(a)} – ${dS(b)}</span><small>${n} zad.${dist?" · "+dist.toLocaleString("sr-RS")+" km":""}</small></button>`}).join("")+`</div>`}
+ const head=`<div class="ctx"><span>Arhiva</span><span class="sp"></span><button data-act="home">← Tekući upisi</button></div>`+RANGE;
+ if(!ARH.length)return head+`<div class="items metal"><div class="empty">Još ništa nije arhivirano. Na tekućem spisku pritisni 🗄 Arhiviraj.</div></div>`;
+ return head+`<div class="ctx"><span>Moje arhive</span></div><div class="pick">`+ARH.map(a=>{const n=(DB.zadaci||[]).filter(r=>{const d=toISO(r.pu_date);return d&&d>=a.od_datum&&d<=a.do_datum}).length;
+  return `<button class="wk" data-arh="${a.od_datum}|${a.do_datum}"><span>${dS(a.od_datum)} – ${dS(a.do_datum)}${a.opis?` <span class="n">${esc(a.opis)}</span>`:""}</span><small>${n} zad.</small></button>`}).join("")+`</div>`}
 function pickWeek(a,b){
  const ws=[];for(let m=monday(a);iso(m)<=b;m=plus(m,7))ws.push(m);
  const cnt=m=>{const s=iso(m),e=iso(plus(m,6));return rowsOf(sec).filter(x=>x.d>=s&&x.d<=e&&x.d>=a&&x.d<=b).length};
@@ -554,12 +559,15 @@ document.addEventListener("click",e=>{
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
   if(x=="arhiviraj"){arhiviraj();return}
+  if(x=="arhAll"){const all=Object.keys(SEC).flatMap(rowsOf).map(x=>x.d).sort();const t=new Date(),td=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");arhSave(all[0]||td,td,"sve završeno do "+dS(td));return}
+  if(x=="arhPer"){const od=gv("a_od"),dd=gv("a_do");if(!od||!dd){alert("Izaberi oba datuma.");return}arhSave(od,dd,gv("a_op"));return}
   if(x=="range"){const ra=gv("r_od"),rb=gv("r_do");if(!ra||!rb){alert("Izaberi oba datuma.");return}arch={turn:null,week:null,day:null,range:ra<=rb?[ra,rb]:[rb,ra]};cur=null;render();return}
   if(x=="archhome"){arch={turn:null,week:null,day:null};cur=null;render();return}
   if(x=="home"){mode="turnus";arch={turn:null,week:null,day:null};render()}
   if(x=="turns"){arch={turn:null,week:null,day:null};render()}
   if(x=="weeks"){arch.week=null;arch.day=null;cur=null;closeDetail();render()}
   return}
+ const ah=e.target.closest("[data-arh]");if(ah){arch={turn:null,week:null,day:null,range:ah.dataset.arh.split("|")};cur=null;render();return}
  const t=e.target.closest("[data-turn]");if(t){arch.turn=t.dataset.turn.split("|");render();return}
  const w=e.target.closest("[data-week]");if(w){arch.week=w.dataset.week;arch.day=null;render();return}
 });
