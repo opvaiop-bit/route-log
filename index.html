@@ -615,6 +615,12 @@ function fillX(k,d){if(!d||!Object.keys(d).length)return;const X=XF[k],M=MAPX[k]
  if(k=="gorivo"&&(d.mesto||d.iznos))d.notes=[d.mesto,d.iznos&&"iznos "+d._iznos].filter(Boolean).join(", ");
  X.f.forEach(([n,,ty])=>{const el=document.getElementById("x_"+n);if(!el||ty=="s")return;const v=d[M[n]||n];if(v==null||v==="")return;el.value=ty=="d"?dS(v):String(v)});
  if(k=="trosak"&&d.placeno){const s=document.getElementById("x__pl");if(s&&/kartic|routex|card/i.test(d.placeno))s.value="troskovi_kredit"}}
+const numOf=s=>{const m=String(s??"").replace(/\s/g,"").replace(",",".").match(/\d+(\.\d+)?/);return m?parseFloat(m[0]):null};
+function dupOf(t,row){
+ if(t.startsWith("troskovi")){const a=numOf(row.svota);if(a==null)return null;return ["troskovi_gotovina","troskovi_kredit","troskovi_bez_racuna"].flatMap(x=>DB[x]||[]).find(r=>toISO(r.datum)==row.datum&&numOf(r.svota)==a)}
+ if(t=="gorivo"){const a=numOf(row.gorivo_k)??numOf(row.adblue);if(a==null)return null;return (DB.gorivo||[]).find(r=>toISO(r.date)==row.date&&(numOf(r.gorivo_k)==a||numOf(r.adblue)==a))}
+ if(t=="zamena_paleta")return (DB.zamena_paleta||[]).find(r=>toISO(r.datum)==row.datum&&String(r.garnter_broj||"")==String(row.garnter_broj||"")&&r.predato==row.predato&&r.primljeno==row.primljeno);
+ return null}
 async function capSaveX(){const X=XF[CAP.x];let t=X.t;const row={};let bad="";
  X.f.forEach(([n,l,ty])=>{const v=gv("x_"+n);if(ty=="s"){t=v;return}
   if(ty=="d"){const d=toISO(v);if(!d)bad="Datum nije dobar (dd.mm.gg).";row[n]=d;return}
@@ -623,6 +629,8 @@ async function capSaveX(){const X=XF[CAP.x];let t=X.t;const row={};let bad="";
  if(bad){alert(bad);return}
  if(t!="troskovi_kredit")delete row.tip_kartice;
  if(t.startsWith("zamena")){row.dan=DANI[dt(row.datum).getDay()];if(!row.garnter_broj)row.garnter_broj="";if(!row.vreme)row.vreme=nowT()}
+ const dp=dupOf(t,row);
+ if(dp&&!confirm("Izgleda da je ovo već upisano:\n\n"+[dS(dp.datum||dp.date),dp.naziv,dp.svota,dp.gorivo_k&&dp.gorivo_k+" l",dp.garnter_broj].filter(Boolean).join(" · ")+"\n\nIpak da sačuvam?"))return;
  row.redni_broj=Math.max(0,...(DB[t]||[]).map(r=>r.redni_broj||0))+1;
  row.id=({gorivo:"g",zamena_prikolice:"zp",zamena_paleta:"pal"}[t]||"t")+Date.now()/1000;
  try{await supa(t,row);capDone(X.title.slice(2).trim()+": upisano.")}
@@ -645,6 +653,8 @@ async function capSaveK(){
  catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 async function capSaveZ(){
  const row={id:"z"+Date.now()/1000,garnter:gv("z_garnter"),ref:gv("z_ref"),loadno:gv("z_loadno"),de_broj:gv("z_de_broj"),pu_addr:gv("z_pu_addr"),pu_date:toISO(gv("z_pu_date"))||gv("z_pu_date"),pu_time:gv("z_pu_time"),pu_coord:gv("z_pu_coord")||null,de_addr:gv("z_de_addr"),de_date:toISO(gv("z_de_date"))||gv("z_de_date"),de_time:gv("z_de_time"),de_coord:gv("z_de_coord")||null,notes:gv("z_notes"),done:false};
+ const dz=row.garnter&&(DB.zadaci||[]).find(r=>String(r.garnter||"").trim()==row.garnter.trim());
+ if(dz&&!confirm("Zadatak sa Garnter brojem "+row.garnter+" već postoji ("+dS(dz.pu_date)+").\n\nIpak da sačuvam?"))return;
  try{await supa("zadaci",row);capDone(`Zadatak ${row.garnter||row.ref||""} je upisan.`)}catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 function capDone(msg){capShow(`<p class="cok">✔ ${esc(msg)}</p><div class="crow"><button class="cbtn" data-cact="again">📷 Još jedan</button><button class="cbtn sec" data-cact="close">Gotovo</button></div>`,"Sačuvano");load()}
 document.addEventListener("click",e=>{
