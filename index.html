@@ -572,7 +572,7 @@ async function capRead(){capShow(`<div class="loading" style="font-size:24px">Č
   const pk=PR[CAP.ev]?CAP.ev:(CAP.ev=="zadatak"?"zadatak":"km");
   const{data,error}=await sb.functions.invoke("citaj-sliku",{body:{prompt:PR[pk]+"\nDanašnji datum: "+iso(new Date()),images}});
   if(error){let m=error.message;try{const b=await error.context.json();if(b&&b.error)m=b.error}catch(_){}throw new Error(m)}
-  d=(data&&data.data)||{}}
+  d=(data&&data.data)||{};if(data&&data.prazno)err="Sa slike nije pročitano ništa"+(data.napomena?": "+data.napomena:"")+". Probaj oštriju sliku bez odsjaja, ili upiši ručno."}
  catch(e){err="Slika nije pročitana ("+(e.message||"greška")+"). Upiši ručno."}
  openForm(d,err)}
 function openForm(d,err){XF[CAP.ev]?capFormX(CAP.ev,d):CAP.ev=="zadatak"?capFormZ(d):capFormK(d);if(err)document.getElementById("capB").insertAdjacentHTML("afterbegin",`<p class="cerr">${esc(err)}</p>`)}
