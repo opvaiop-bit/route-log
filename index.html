@@ -198,7 +198,7 @@ nav.menu button.on{background:linear-gradient(180deg,#3f9a2a,#1f5e14);color:#eaf
 <body>
 <div id="auth"><div class="abox metal" id="authBox"></div></div>
 <header id="hdr">
-  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="helpBtn" title="Pomoć" style="font-weight:700">❓ Pomoć</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
+  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="posBtn" title="Dvojna posada">👥</button><button class="out" id="helpBtn" title="Pomoć" style="font-weight:700">❓ Pomoć</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
   <nav class="menu" id="menu"></nav>
   <div class="drop" id="drop"><button id="dropBtn"><span id="dropLbl"></span><span>▾</span></button><ul id="dropList"></ul></div>
 </header>
@@ -217,7 +217,7 @@ const SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let TURNUS_START="1900-01-01";
 const GAP_DAYS=5;
-let ME=null,ARH=[];
+let ME=null,ARH=[],POS=[];
 const inArh=d=>ARH.some(a=>d>=a.od_datum&&d<=a.do_datum);
 
 const SEC={
@@ -337,12 +337,38 @@ const HELP=`<div class="help">
 <li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
 <li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
 <li>Ako upišeš isto dva puta, aplikacija upozori na duplikat.</li></ul>
+<h4>👥 Dvojna posada</h4><ul><li>Dugme 👥 gore: dopišeš drugog vozača (ime, mentor ili početnik). On ne pravi svoj nalog.</li><li>Kod polaska aplikacija pita ko vozi. Kad se menjate, izaberi „🔄 Zamena vozača“.</li><li>U 👥 vidiš koliko je ko danas vozio i kad je vreme za zamenu (4,5 h u komadu, 9 h dnevno).</li></ul>
 <h4>Nalog</h4><ul>
 <li>Novi vozač se registruje mejlom i lozinkom, pa čeka da ga Dragan odobri.</li>
 <li>Zaboravljena lozinka: na prijavi „Zaboravio sam lozinku“, stiže mejl.</li>
 <li>⏻ je odjava.</li>
 <li>Na telefonu: u pregledaču izaberi „Dodaj na početni ekran“ i aplikacija se otvara kao ikonica.</li></ul>
 </div>`;
+/* ---- dvojna posada ---- */
+const DRIVE_START=/polazak|nastavak vožnje|zamena vozača/i, DRIVE_STOP=/^pauza$|dolazak|kraj radnog|početak utovara|početak istovara/i;
+function imeVoz(id){if(!id)return ME.ime||"Ja";const c=POS.find(x=>x.id==id);return c?c.ime:"?"}
+function voziSad(){
+ const t=new Date(),td=iso(t),now=t.getHours()*60+t.getMinutes(),m=s=>{const[a,b]=String(s||"0:0").split(":");return(+a)*60+(+b||0)};
+ const rows=(DB.kilometraza||[]).filter(r=>toISO(r.date)==td).sort((a,b)=>m(a.time)-m(b.time));
+ const tot={};let drv=false,st=0,who=null;
+ for(const r of rows){const tp=String(r.tip||""),tm=m(r.time);
+  if(DRIVE_START.test(tp)){if(drv)tot[who||""]=(tot[who||""]||0)+tm-st;drv=true;st=tm;who=r.za_volanom}
+  else if(DRIVE_STOP.test(tp)&&drv){tot[who||""]=(tot[who||""]||0)+tm-st;drv=false}}
+ const kom=drv?Math.max(0,now-st):0;if(drv)tot[who||""]=(tot[who||""]||0)+kom;
+ const ids=["",...POS.map(c=>String(c.id))],i=Math.max(0,ids.indexOf(String(who||"")));
+ return{tot,drv,who,kom,next:drv?ids[(i+1)%ids.length]:String(who||"")}}
+const hm=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
+function posPop(){popStack=[];const v=voziSad();
+ let h=`<div class="help"><p>Dvojna posada: jedan nalog, isti kamion, tura, zadaci, odmori i pauze. Odvojena je samo vožnja – svaki vozač najviše 9 h u 21 h radnog vremena, najviše 4,5 h u komadu.</p>`;
+ if(POS.length){h+=`<h4>Danas za volanom</h4><ul>`+["",...POS.map(c=>c.id)].map(id=>{const n=v.tot[String(id||"")]||0;return `<li><b>${esc(imeVoz(id))}</b>: ${hm(n)} h${n>540?" ⚠️ preko 9 h":""}</li>`}).join("")+`</ul>`;
+  if(v.drv)h+=`<p>Sad vozi <b>${esc(imeVoz(v.who))}</b>, u komadu ${hm(v.kom)} h${v.kom>=255?` – <b style="color:var(--red)">vreme je za zamenu (4,5 h)</b>`:""}.</p>`;
+  h+=`<h4>Članovi posade</h4><ul>`+POS.map(c=>`<li>${esc(c.ime)}${c.uloga?" ("+esc(c.uloga)+")":""} <button class="act red" data-act="posdel" data-id="${c.id}">ukloni</button></li>`).join("")+`</ul>`}
+ else h+=`<p>Voziš sam. Ako voziš u dvojnoj posadi, dopiši drugog vozača – on ne treba poseban nalog.</p>`;
+ h+=`<h4>Dopiši vozača</h4><label class="cf"><span>Ime i prezime</span><input id="p_ime"></label><label class="cf"><span>Uloga (nije obavezno)</span><select id="p_ul" style="font-size:20px"><option value="">—</option><option>mentor</option><option>početnik</option></select></label><button class="cbtn" data-act="posadd">➕ Dopiši u posadu</button>
+ <p class="chint">Kad se menjate, na zelenom 📷 izaberi „🔄 Zamena vozača“ i slikaj tahograf. Kod polaska aplikacija pita ko vozi.</p></div>`;
+ showPop("👥 Dvojna posada",h)}
+async function posReload(){const cp=await sb.from("clanovi_posade").select("*").eq("aktivan",true).order("id");POS=cp.data||[];posPop()}
+document.getElementById("posBtn").onclick=posPop;
 document.getElementById("helpBtn").onclick=()=>{popStack=[];showPop("Pomoć – kako se radi",HELP)};
 document.getElementById("outBtn").onclick=()=>authAct("logout");
 sb.auth.onAuthStateChange((ev)=>{if(ev=="PASSWORD_RECOVERY")authShow("newpass","Upiši novu lozinku.")});
@@ -362,6 +388,7 @@ async function load(){
   tabs.forEach((t,i)=>{if(res[i].error)throw res[i].error;DB[t]=(res[i].data||[]).map(r=>({...r,_t:t}))});
   const u=await sb.from("ulazi").select("*").limit(5000);DB.ulazi=u.data||[];
   const ar=await sb.from("arhive").select("*").order("od_datum",{ascending:false});ARH=ar.data||[];
+  const cp=await sb.from("clanovi_posade").select("*").eq("aktivan",true).order("id");POS=cp.data||[];
  }catch(e){document.getElementById("list").innerHTML=`<div class="empty">Baza se ne učitava: ${esc(e.message)}. Proveri internet i osveži stranicu.</div>`;return}
  render();
 }
@@ -559,6 +586,8 @@ document.addEventListener("click",e=>{
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
   if(x=="arhiviraj"){arhiviraj();return}
+  if(x=="posadd"){const im=gv("p_ime");if(!im){alert("Upiši ime.");return}sb.from("clanovi_posade").insert({ime:im,uloga:gv("p_ul")||null}).then(({error})=>{if(error)alert(error.message);else posReload()});return}
+  if(x=="posdel"){if(confirm("Da uklonim ovog vozača iz posade? (upisi ostaju)"))sb.from("clanovi_posade").update({aktivan:false}).eq("id",a.dataset.id).then(({error})=>{if(error)alert(error.message);else posReload()});return}
   if(x=="arhAll"){const all=Object.keys(SEC).flatMap(rowsOf).map(x=>x.d).sort();const t=new Date(),td=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");arhSave(all[0]||td,td,"sve završeno do "+dS(td));return}
   if(x=="arhPer"){const od=gv("a_od"),dd=gv("a_do");if(!od||!dd){alert("Izaberi oba datuma.");return}arhSave(od,dd,gv("a_op"));return}
   if(x=="range"){const ra=gv("r_od"),rb=gv("r_do");if(!ra||!rb){alert("Izaberi oba datuma.");return}arch={turn:null,week:null,day:null,range:ra<=rb?[ra,rb]:[rb,ra]};cur=null;render();return}
@@ -587,6 +616,7 @@ const CAP_EV=[
  ["pauza_kraj","▶","Kraj pauze","kraj pauze / nastavak vožnje"],
  ["kraj","🛏","Kraj rada / dnevni odmor","kraj radnog vremena / početak dnevnog odmora"],
  ["nedeljni","🏠","Nedeljni odmor","kraj radnog vremena / početak nedeljnog odmora"],
+ ["zamena_voz","🔄","Zamena vozača","zamena vozača za volanom"],
  ["granica","🛂","Granica","prelaz granice"],
  ["ostalo","📍","Ostalo","beleška"],
  ["zadatak","📋","Novi zadatak","zadatak"],
@@ -648,7 +678,9 @@ function capFormK(d={}){
  const set=(i,v)=>{const el=document.getElementById(i);if(el&&v!=null)el.value=v};
  set("f_tip",e[3]);set("f_datum",dS(d.datum||iso(new Date())));set("f_vreme",d.vreme||nowT());set("f_km",d.km);
  set("f_notes",[d.dnevna_voznja&&"Dnevna vožnja "+d.dnevna_voznja,d.radno_vreme&&"radno vreme "+d.radno_vreme,d.potrosnja&&"potrošnja "+d.potrosnja,d.prosek&&"prosek "+d.prosek,d.temperatura&&"napolju "+d.temperatura,d.rezim&&"tahograf: "+d.rezim,d.ostalo].filter(Boolean).join(", "));
- set("f_mesto",CAP.place);set("f_coord",CAP.gps?CAP.gps.join(","):"")}
+ set("f_mesto",CAP.place);set("f_coord",CAP.gps?CAP.gps.join(","):"");
+ if(POS.length&&DRIVE_START.test(e[3]+"")){const cf=document.querySelector("#capB .cform");const cur=voziSad();
+  cf.insertAdjacentHTML("afterbegin",`<label class="cf w"><span>👥 Ko je sad za volanom?</span><select id="f_volan" style="font-size:22px;padding:8px">${[["",ME.ime||"Ja"],...POS.map(c=>[String(c.id),c.ime])].map(([v,n])=>`<option value="${v}" ${String(cur.next)==v?"selected":""}>${esc(n)}</option>`).join("")}</select></label>`)}}
 function capFormZ(d={}){
  capShow(`<div class="cform">${fld("z_garnter","Garnter broj")}${fld("z_ref","Referentni broj")}${fld("z_loadno","Broj utovara")}${fld("z_de_broj","Istovarni broj")}
  ${fld("z_pu_addr","Utovar – adresa",0,1)}${fld("z_pu_date","Utovar – datum")}${fld("z_pu_time","Utovar – vreme")}${fld("z_pu_coord","Utovar – GPS ulaza u firmu (kapija, ne rampa)")}
@@ -723,6 +755,7 @@ async function capSaveK(){
    for(const r of all.filter(x=>x.redni_broj>=rb).sort((a,b)=>b.redni_broj-a.redni_broj))
     await supa("kilometraza",{redni_broj:r.redni_broj+1},"PATCH","?id=eq."+encodeURIComponent(r.id));}
   const row={id:"k"+Date.now()/1000,redni_broj:rb,tip:gv("f_tip"),date,time:gv("f_vreme"),mesto:gv("f_mesto"),coord:gv("f_coord")||null,km:gv("f_km").replace(/\s/g,""),notes:gv("f_notes")};
+  const fv=document.getElementById("f_volan");if(fv)row.za_volanom=fv.value?Number(fv.value):null;
   await supa("kilometraza",row);capDone(`Upisano: ${row.tip}, ${dS(date)} u ${row.time}.`)}
  catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 async function capSaveZ(){
