@@ -236,12 +236,16 @@ const SEC={
    place:r=>r.naziv||"Trošak",sm:r=>[r.svota,r.drzava,{troskovi_kredit:"kartica",troskovi_bez_racuna:"bez računa"}[r._t]].filter(Boolean).join(" · "),
    title:r=>r.naziv||"Trošak",
    detail:[["Naziv","naziv"],["Datum","datum","d"],["Država","drzava"],["Tip kartice","tip_kartice"],["Svota","svota"],["Napomena","napomena"]]},
+ stanje:{label:"Stanje",icon:"🏁",tables:["stanje"],date:r=>r.datum,time:r=>r.vreme,
+   place:r=>(r.tip=="početno"?"🏁 Početno":"🏁 Krajnje")+(r.mesto?" · "+placeOf(r.mesto):""),sm:r=>[r.km&&r.km+" km",r.gorivo_rez&&r.gorivo_rez+" l",r.agregat_h&&"agregat "+r.agregat_h+" h"].filter(Boolean).join(" · "),
+   title:r=>(r.tip=="početno"?"Početno":"Krajnje")+" stanje",
+   detail:[["Tip","tip"],["Datum","datum","d"],["Vreme","vreme"],["Tegljač","tk"],["Km","km"],["Gorivo u rezervoaru (l)","gorivo_rez"],["Ukupno litara (kompjuter)","kompjuter_l"],["Prikolica","tp"],["Radni sati agregata","agregat_h"],["Gorivo agregata (l)","gorivo_agregat"],["Mesto","mesto"],["Napomena","napomena"]]},
  palete:{label:"Palete",icon:"📦",tables:["zamena_paleta"],date:r=>r.datum,time:r=>r.vreme,
    place:r=>"Garnter "+(r.garnter_broj||"—"),sm:r=>"predato "+(r.predato??"—")+" / primljeno "+(r.primljeno??"—"),
    title:()=>"Zamena paleta",
    detail:[["Garnter broj","garnter_broj"],["Datum","datum","d"],["Dan","dan"],["Vreme","vreme"],["Predato","predato"],["Primljeno","primljeno"],["Napomena","napomena"]]}
 };
-const ORDER=["zadaci","gorivo","prikolice","troskovi","palete"];
+const ORDER=["zadaci","gorivo","prikolice","troskovi","palete","stanje"];
 const KM={label:"Kilometraža",short:"Km",icon:"🛣️",tables:["kilometraza"],date:r=>r.date,time:r=>r.time,
  place:r=>r.mesto||"—",sm:r=>[r.tip,r.km&&Number(String(r.km).replace(",",".")).toLocaleString("sr-RS")+" km"].filter(Boolean).join(" · "),
  title:r=>(r.tip||"Kilometraža")+" – "+(r.mesto||""),
@@ -337,6 +341,7 @@ const HELP=`<div class="help">
 <li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
 <li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
 <li>Ako upišeš isto dva puta, aplikacija upozori na duplikat.</li></ul>
+<h4>🏁 Početno i krajnje stanje</h4><ul><li>Na početku nedelje (posle odmora ili kad preuzmeš kamion) izaberi „🏁 Početno stanje“, a na kraju „🏁 Krajnje stanje“.</li><li>Slikaj tablu (km), kompjuter (ukupno litara), pokazivač goriva i ekran agregata – aplikacija popuni sama.</li><li>To su prvi i poslednji podaci u putnom nalogu; krajnje stanje jedne nedelje je početno sledeće.</li></ul>
 <h4>👥 Dvojna posada</h4><ul><li>Dugme 👥 gore: dopišeš drugog vozača (ime, mentor ili početnik). On ne pravi svoj nalog.</li><li>Kod polaska aplikacija pita ko vozi. Kad se menjate, izaberi „🔄 Zamena vozača“.</li><li>U 👥 vidiš koliko je ko danas vozio i kad je vreme za zamenu (4,5 h u komadu, 9 h dnevno).</li></ul>
 <h4>Nalog</h4><ul>
 <li>Novi vozač se registruje mejlom i lozinkom, pa čeka da ga Dragan odobri.</li>
@@ -623,7 +628,9 @@ const CAP_EV=[
  ["gorivo","⛽","Gorivo","gorivo"],
  ["prikolica","🔗","Zamena prikolice","zamena prikolice"],
  ["palete","📦","Zamena paleta","zamena paleta"],
- ["trosak","💶","Trošak","trošak"]];
+ ["trosak","💶","Trošak","trošak"],
+ ["pocetno","🏁","Početno stanje (početak nedelje)","početno stanje"],
+ ["krajnje","🏁","Krajnje stanje (kraj nedelje)","krajnje stanje"]];
 let CAP={ev:null,imgs:[],gps:null,place:""},capErr="";
 function capOpen(){CAP={ev:null,imgs:[],gps:null,place:""};capGPS();capShow(`<div class="cgrid">${CAP_EV.map(([k,i,l])=>`<button class="cev metal" data-cev="${k}"><span class="ci">${i}</span><span>${l}</span></button>`).join("")}</div>`,"Šta se desilo?")}
 function capShow(html,t){document.getElementById("capT").textContent=t;document.getElementById("capB").innerHTML=html;document.getElementById("cap").classList.add("open")}
@@ -649,10 +656,12 @@ const PR={
  gorivo:`Na slici je račun sa pumpe ili ekran automata za gorivo (u firmi nema računa, samo brojevi na automatu). Vrati SAMO JSON (null ako nema): {"datum":"YYYY-MM-DD","vreme":"HH:MM","dizel_l":"litara dizela za kamion","adblue_l":"litara AdBlue","agregat_l":"litara za rashladni agregat ako je posebno","mesto":"grad i država","iznos":"ukupan iznos broj","valuta":"EUR/HUF/...","km":"kilometraža ako piše"}`,
  trosak:`Na slici je račun (putarina, parking, autohof, tuš, ostalo). Vrati SAMO JSON (null ako nema): {"naziv":"kratko na srpskom: putarina, parking, autohof, tuš, ostalo","datum":"YYYY-MM-DD","drzava":"oznaka države","iznos":"ukupno, broj","valuta":"EUR/HUF/...","placeno":"gotovina ili kartica","napomena":"kratko"}`,
  prikolica:`Na slici je protokol primopredaje prikolice ili ekran rashladnog agregata. Vrati SAMO JSON (null ako nema): {"tip":"zakačena ili otkačena","reg_broj_prikolice":"","datum":"YYYY-MM-DD","vreme":"HH:MM","radni_sati_agregata":"","kolicina_goriva":"","broj_paleta_na_prikolici":"","broj_paleta_u_paletarniku":"","broj_paleta_sa_robom":"","broj_praznih_paleta":"","broj_adr_sipki":"","napomena":"kratko"}`,
+ pocetno:`Na slikama je tabla kamiona, tahograf, ekran kompjutera (potrošnja/ukupno litara), pokazivač goriva i/ili ekran rashladnog agregata. Vrati SAMO JSON (null ako nema, ne izmišljaj): {"datum":"YYYY-MM-DD","vreme":"HH:MM","tk":"registracija tegljača ako se vidi","km":"stanje kilometara","gorivo_rez":"litara u rezervoaru ako piše","kompjuter_l":"ukupno potrošeno litara (total fuel) ako piše","tp":"registracija prikolice","agregat_h":"radni sati agregata","gorivo_agregat":"litara u rezervoaru agregata","napomena":"kratko"}`,
+ krajnje:`Na slikama je tabla kamiona, tahograf, ekran kompjutera (potrošnja/ukupno litara), pokazivač goriva i/ili ekran rashladnog agregata. Vrati SAMO JSON (null ako nema, ne izmišljaj): {"datum":"YYYY-MM-DD","vreme":"HH:MM","tk":"registracija tegljača ako se vidi","km":"stanje kilometara","gorivo_rez":"litara u rezervoaru ako piše","kompjuter_l":"ukupno potrošeno litara (total fuel) ako piše","tp":"registracija prikolice","agregat_h":"radni sati agregata","gorivo_agregat":"litara u rezervoaru agregata","napomena":"kratko"}`,
  palete:`Na slici je dokument o zameni paleta (paletni list, CMR). Vrati SAMO JSON (null ako nema): {"garnter_broj":"","datum":"YYYY-MM-DD","vreme":"HH:MM","predato":"broj","primljeno":"broj","napomena":"kratko"}`};
 let CAP_IMGS=[];
 function capPhoto(){CAP_IMGS=[];const e=CAP_EV.find(x=>x[0]==CAP.ev);
- const hint={zadatak:"Slikaj zadatak sa tableta i poruku dispečera.",gorivo:"Slikaj račun sa pumpe. U Lambachu slikaj brojeve na automatu.",trosak:"Slikaj račun.",prikolica:"Slikaj protokol prikolice ili ekran agregata.",palete:"Slikaj paletni list."}[CAP.ev]||"Slikaj tahograf ili tablu.";
+ const hint={pocetno:"Slikaj tablu (km), kompjuter (ukupno litara), pokazivač goriva i ekran agregata.",krajnje:"Slikaj tablu (km), kompjuter (ukupno litara), pokazivač goriva i ekran agregata.",zadatak:"Slikaj zadatak sa tableta i poruku dispečera.",gorivo:"Slikaj račun sa pumpe. U Lambachu slikaj brojeve na automatu.",trosak:"Slikaj račun.",prikolica:"Slikaj protokol prikolice ili ekran agregata.",palete:"Slikaj paletni list."}[CAP.ev]||"Slikaj tahograf ili tablu.";
  capShow(`<p class="chint">${hint}</p><label class="cbig metal">📷 Slikaj<input type="file" id="capFile" accept="image/*" capture="environment" hidden></label><label class="cbig metal" style="margin-top:10px">🖼 Iz galerije<input type="file" id="capFile2" accept="image/*" multiple hidden></label><div id="capThumbs" class="cthumbs"></div><div class="crow"><button class="cbtn" data-cact="read" id="capRead" disabled>✔ Pročitaj sa slike</button><button class="cbtn sec" data-cact="noimg">Bez slike, ručno</button></div>`,e[1]+" "+e[2])}
 async function shrink(file){const img=await createImageBitmap(file);const s=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.85))}
 function b64(blob){return new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(blob)})}
@@ -709,13 +718,16 @@ const XF={
  gorivo:{t:"gorivo",title:"⛽ Gorivo",f:[["date","Datum (dd.mm.gg)","d"],["time","Vreme","t"],["tk","Tegljač (registracija)"],["tp","Prikolica (registracija)"],["gorivo_k","Dizel tegljač (l)"],["adblue","AdBlue (l)"],["gorivo_p","Dizel agregat (l)"],["km","Km"],["notes","Mesto / napomena","p",1]]},
  prikolica:{t:"zamena_prikolice",title:"🔗 Zamena prikolice",f:[["tip","Zakačena ili otkačena"],["reg_broj_prikolice","Registracija prikolice"],["datum","Datum (dd.mm.gg)","d"],["vreme","Vreme","t"],["mesto","Mesto","p",1],["coord","Koordinate","g"],["garnter_broj","Garnter broj"],["radni_sati_agregata","Radni sati agregata"],["kolicina_goriva","Gorivo agregata"],["broj_paleta_na_prikolici","Palete na prikolici","i"],["broj_paleta_u_paletarniku","Palete u paletarniku","i"],["broj_paleta_sa_robom","Palete sa robom","i"],["broj_praznih_paleta","Prazne palete","i"],["broj_adr_sipki","ADR šipke","i"],["napomena","Napomena","",1]]},
  palete:{t:"zamena_paleta",title:"📦 Zamena paleta",f:[["garnter_broj","Garnter broj"],["datum","Datum (dd.mm.gg)","d"],["vreme","Vreme","t"],["predato","Predato","i"],["primljeno","Primljeno","i"],["napomena","Napomena","",1]]},
+ pocetno:{t:"stanje",title:"🏁 Početno stanje",f:[["datum","Datum (dd.mm.gg)","d"],["vreme","Vreme","t"],["tk","Tegljač (registracija)"],["km","Km (tabla/tahograf)"],["gorivo_rez","Gorivo u rezervoaru (l)"],["kompjuter_l","Ukupno litara (kompjuter)"],["tp","Prikolica (registracija)"],["agregat_h","Radni sati agregata"],["gorivo_agregat","Gorivo agregata (l)"],["mesto","Mesto","p",1],["napomena","Napomena","",1]]},
+ krajnje:{t:"stanje",title:"🏁 Krajnje stanje",f:[["datum","Datum (dd.mm.gg)","d"],["vreme","Vreme","t"],["tk","Tegljač (registracija)"],["km","Km (tabla/tahograf)"],["gorivo_rez","Gorivo u rezervoaru (l)"],["kompjuter_l","Ukupno litara (kompjuter)"],["tp","Prikolica (registracija)"],["agregat_h","Radni sati agregata"],["gorivo_agregat","Gorivo agregata (l)"],["mesto","Mesto","p",1],["napomena","Napomena","",1]]},
  trosak:{t:null,title:"💶 Trošak",f:[["_pl","Kako je plaćeno","s"],["naziv","Šta je plaćeno (putarina, parking…)"],["datum","Datum (dd.mm.gg)","d"],["drzava","Država"],["svota","Iznos sa valutom"],["tip_kartice","Kartica (ako je firmina)"],["napomena","Napomena","",1]]}
 };
 function capFormX(k,d={}){const X=XF[k];CAP.x=k;
  capShow(`<div class="cform">${X.f.map(([n,l,ty,big])=>ty=="s"?`<label class="cf w"><span>${l}</span><select id="x_${n}"><option value="troskovi_gotovina">Gotovina / moja kartica</option><option value="troskovi_kredit">Firmina kartica (Routex)</option><option value="troskovi_bez_racuna">Bez računa</option></select></label>`:fld("x_"+n,l,0,big)).join("")}</div><div class="crow"><button class="cbtn" data-cact="saveX">💾 Sačuvaj</button><button class="cbtn sec" data-cact="close">Odustani</button></div>`,X.title);
+ if(X.t=="stanje"){const lg=[...(DB.stanje||[]),...(DB.gorivo||[])].sort((a,b)=>(toISO(b.datum||b.date)||"").localeCompare(toISO(a.datum||a.date)||""))[0];setTimeout(()=>{if(lg){const a=document.getElementById("x_tk"),b=document.getElementById("x_tp");if(a&&!a.value)a.value=lg.tk||"";if(b&&!b.value)b.value=lg.tp||""}},0)}
  X.f.forEach(([n,,ty])=>{const el=document.getElementById("x_"+n);if(!el)return;if(ty=="d")el.value=dS(iso(new Date()));if(ty=="t")el.value=nowT();if(ty=="p")el.value=CAP.place||"";if(ty=="g")el.value=CAP.gps?CAP.gps.join(","):""});
  fillX(k,d)}
-const MAPX={gorivo:{date:"datum",time:"vreme",gorivo_k:"dizel_l",adblue:"adblue_l",gorivo_p:"agregat_l"},trosak:{svota:"_iznos"},prikolica:{},palete:{}};
+const MAPX={gorivo:{date:"datum",time:"vreme",gorivo_k:"dizel_l",adblue:"adblue_l",gorivo_p:"agregat_l"},trosak:{svota:"_iznos"},prikolica:{},palete:{},pocetno:{},krajnje:{}};
 function fillX(k,d){if(!d||!Object.keys(d).length)return;const X=XF[k],M=MAPX[k]||{};
  if(d.iznos!=null)d._iznos=[d.iznos,d.valuta].filter(Boolean).join(" ");
  if(k=="gorivo"&&(d.mesto||d.iznos))d.notes=[d.mesto,d.iznos&&"iznos "+d._iznos].filter(Boolean).join(", ");
@@ -738,7 +750,8 @@ async function capSaveX(){const X=XF[CAP.x];let t=X.t;const row={};let bad="";
  const dp=dupOf(t,row);
  if(dp&&!confirm("Izgleda da je ovo već upisano:\n\n"+[dS(dp.datum||dp.date),dp.naziv,dp.svota,dp.gorivo_k&&dp.gorivo_k+" l",dp.garnter_broj].filter(Boolean).join(" · ")+"\n\nIpak da sačuvam?"))return;
  row.redni_broj=Math.max(0,...(DB[t]||[]).map(r=>r.redni_broj||0))+1;
- row.id=({gorivo:"g",zamena_prikolice:"zp",zamena_paleta:"pal"}[t]||"t")+Date.now()/1000;
+ if(t=="stanje")row.tip=CAP.x=="pocetno"?"početno":"krajnje";
+ row.id=({stanje:"st",gorivo:"g",zamena_prikolice:"zp",zamena_paleta:"pal"}[t]||"t")+Date.now()/1000;
  try{await supa(t,row);capDone(X.title.slice(2).trim()+": upisano.")}
  catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 const gv=id=>(document.getElementById(id)?.value||"").trim();
