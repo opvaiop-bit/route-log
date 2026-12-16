@@ -214,7 +214,7 @@ nav.menu button.on{background:linear-gradient(180deg,#3f9a2a,#1f5e14);color:#eaf
 const SUPA_URL="https://muiinrncgmkvwruhweek.supabase.co";
 const SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im11aWlucm5jZ21rdndydWh3ZWVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY2MzY3ODMsImV4cCI6MjEwMjIxMjc4M30.9jwWOtCEYbZNjXXepMOEOBTnsEi4gZYBPRwVkb1wDe4";
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const TURNUS_START="2026-12-06";
+let TURNUS_START="1900-01-01";
 const GAP_DAYS=5;
 let ME=null;
 
@@ -330,7 +330,7 @@ const HELP=`<div class="help">
 <h4>Pregled</h4><ul>
 <li>Gore u meniju biraš šta gledaš: zadaci, kilometraža, gorivo, troškovi…</li>
 <li>Dodirni stavku da vidiš sve podatke. Kod koordinata je „🧭 vodi me“ za navigaciju.</li>
-<li>📁 Arhiva prikazuje stare turnuse.</li></ul>
+<li>🗄 Arhiviraj: kad završiš nedelju, pritisni ga i upiši datum od kog počinje nova. Sve starije prelazi u 📁 Arhivu, ništa se ne briše. Nezavršeni zadaci ostaju na vidiku.</li><li>📁 Arhiva prikazuje stare nedelje i turnuse.</li></ul>
 <h4>Ispravke</h4><ul>
 <li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
 <li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
@@ -347,8 +347,8 @@ sb.auth.onAuthStateChange((ev)=>{if(ev=="PASSWORD_RECOVERY")authShow("newpass","
 async function start(){
  const{data:{session}}=await sb.auth.getSession();
  if(!session){authShow("in");return}
- const{data:v}=await sb.from("vozaci").select("ime,odobren,admin").eq("id",session.user.id).maybeSingle();
- ME={id:session.user.id,email:session.user.email,ime:(v&&v.ime)||session.user.user_metadata?.ime||"",odobren:!!(v&&v.odobren)};
+ const{data:v}=await sb.from("vozaci").select("ime,odobren,admin,arhiva_od").eq("id",session.user.id).maybeSingle();
+ ME={id:session.user.id,email:session.user.email,ime:(v&&v.ime)||session.user.user_metadata?.ime||"",odobren:!!(v&&v.odobren)};TURNUS_START=(v&&v.arhiva_od)||"1900-01-01";
  if(!ME.odobren){authShow("wait");return}
  authHide();document.getElementById("ttl").textContent="🚛 Route Log"+(ME.ime?" — "+ME.ime:"");setHH();await load()}
 
@@ -366,6 +366,12 @@ async function supa(t,body,method="POST",q=""){
  if(method=="PATCH"){const id=decodeURIComponent(q.split("eq.")[1]||"");const{data,error}=await sb.from(t).update(body).eq("id",id).select("id");if(error)throw error;if(!data||!data.length)throw new Error("upis nije pronađen ili nemaš pravo da ga menjaš");return data}
  const{data,error}=await sb.from(t).insert(body).select("id");if(error)throw error;return data}
 function rowsOf(k){const s=SEC[k];return s.tables.flatMap(t=>DB[t]||[]).map(r=>({r,d:toISO(s.date(r))})).filter(x=>x.d)}
+async function arhiviraj(){
+ const t=new Date(),def=dS(t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0"));
+ const v=prompt("Od kog datuma počinje tekući deo?\nSve upisano PRE tog datuma ide u Arhivu (ništa se ne briše).\nOtvoreni zadaci ostaju vidljivi.\n\nDatum (dd.mm.gg):",def);
+ if(v==null)return;const d=toISO(v);if(!d){alert("Datum nije prepoznat. Upiši npr. "+def);return}
+ const{error}=await sb.rpc("arhiviraj",{p_od:d});if(error){alert("Nije uspelo: "+error.message);return}
+ TURNUS_START=d;cur=null;closeDetail();render()}
 function turnusi(){
  const ds=[...new Set(Object.keys(SEC).flatMap(rowsOf).concat((DB.kilometraza||[]).map(r=>({d:toISO(r.date)}))).map(x=>x.d).filter(d=>d&&d<TURNUS_START))].sort();
  const out=[];let s=null,p=null;
@@ -393,7 +399,7 @@ function render(){
  menu();setHH();
  const L=document.getElementById("list");
  let all=rowsOf(sec),ctx="";
- if(mode=="turnus"){all=all.filter(x=>x.d>=TURNUS_START);ctx=`<div class="ctx"><span>Tekući turnus od <b>${dS(TURNUS_START)}</b></span></div>`}
+ if(mode=="turnus"){all=all.filter(x=>x.d>=TURNUS_START||(x.r._t=="zadaci"&&!x.r.done&&!x.r.otkazan&&!x.r.obrisano));ctx=`<div class="ctx"><span>${TURNUS_START>"1901"?`Tekuće od <b>${dS(TURNUS_START)}</b>`:"Svi upisi"}</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
  else{
   if(!arch.turn){L.innerHTML=pickTurn();closeDetail();return}
   const[a,b]=arch.turn;
@@ -542,6 +548,7 @@ document.addEventListener("click",e=>{
   if(x=="cancelok"||x=="delok"){const raz=gv("ed_raz");if(!raz){alert("Upiši razlog.");return}
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
+  if(x=="arhiviraj"){arhiviraj();return}
   if(x=="home"){mode="turnus";arch={turn:null,week:null,day:null};render()}
   if(x=="turns"){arch={turn:null,week:null,day:null};render()}
   if(x=="weeks"){arch.week=null;arch.day=null;cur=null;closeDetail();render()}
