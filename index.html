@@ -35,6 +35,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:li
 .hrow h1{margin:0;font-size:22px;letter-spacing:.06em;text-transform:uppercase;color:var(--g);text-shadow:0 0 8px #5dff3a88,2px 2px 0 #000;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arch{background:linear-gradient(180deg,#5a1a12,#2e0c08);color:#ffd9cf;border:1px solid var(--red);border-radius:4px;padding:8px 14px;font-weight:700;font-size:16px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;box-shadow:inset 0 1px 0 #ffffff22}
 .arch.on{background:var(--red);color:#fff}
+.help h4{color:var(--g);font-size:22px;margin:18px 0 6px}.help p,.help li{font-size:20px;line-height:1.45}.help ul{padding-left:22px;margin:4px 0}
 .out{background:none;border:1px solid #46573f;border-radius:4px;padding:8px 10px;font-size:15px;color:var(--text2)}
 nav.menu{display:flex;gap:6px;padding:0 10px 10px;overflow-x:auto}
 nav.menu button{flex:0 0 auto;background:linear-gradient(180deg,#263024,#161d15);color:var(--text2);border:1px solid #3d4c37;border-radius:4px;padding:9px 16px;font-size:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;box-shadow:inset 0 1px 0 #ffffff12}
@@ -196,7 +197,7 @@ nav.menu button.on{background:linear-gradient(180deg,#3f9a2a,#1f5e14);color:#eaf
 <body>
 <div id="auth"><div class="abox metal" id="authBox"></div></div>
 <header id="hdr">
-  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
+  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="helpBtn" title="Pomoć" style="font-weight:700">❓ Pomoć</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
   <nav class="menu" id="menu"></nav>
   <div class="drop" id="drop"><button id="dropBtn"><span id="dropLbl"></span><span>▾</span></button><ul id="dropList"></ul></div>
 </header>
@@ -309,6 +310,38 @@ async function authAct(a){
  }catch(e){authShow(aMode,errSr(e),1)}}
 document.addEventListener("click",e=>{const m=e.target.closest("[data-am]");if(m){authShow(m.dataset.am);return}const a=e.target.closest("[data-aa]");if(a)authAct(a.dataset.aa)});
 document.addEventListener("keydown",e=>{if(e.key=="Enter"&&document.getElementById("auth").classList.contains("open")){const b=document.querySelector("#authBox .cbtn");if(b)b.click()}});
+const HELP=`<div class="help">
+<h4>Šta je Route Log</h4><p>Dnevnik vožnje za vozača. Upisuješ zadatke, kilometražu, gorivo, prikolice, palete i troškove. Na kraju nedelje se iz toga pravi putni nalog. Svaki vozač vidi samo svoje upise.</p>
+<h4>📷 Novi upis – zeleno dugme dole desno</h4><ul>
+<li>Pritisni 📷 i izaberi šta se desilo: polazak, dolazak na utovar ili istovar, pauza, kraj rada, granica, novi zadatak, gorivo, zamena prikolice, zamena paleta ili trošak.</li>
+<li>Slikaj (tahograf, tablet sa zadatkom, račun, automat na pumpi) ili izaberi sliku iz galerije. Može i više slika odjednom.</li>
+<li>Pritisni „✔ Pročitaj sa slike“. Posle nekoliko sekundi polja se sama popune.</li>
+<li>Proveri šta je upisano, ispravi ako treba i pritisni „💾 Sačuvaj“.</li>
+<li>Ako nemaš sliku, izaberi „Bez slike, ručno“ i popuni sam.</li></ul>
+<h4>📋 Novi zadatak</h4><ul>
+<li>Slikaj zadatak sa tableta i poruku dispečera – obe slike zajedno.</li>
+<li>Poruka se u celini upisuje u polje „Tekst zadatka“, da ništa ne propadne.</li>
+<li>Ako je ulaz u firmu već poznat (ti ili kolega ste bili tamo), aplikacija ponudi „📍 Upiši koordinate“ i „🧭 Navigacija“.</li>
+<li>Koordinate su za ulaz u firmu (kapiju), ne za rampu.</li></ul>
+<h4>Dobra slika</h4><ul>
+<li>Slikaj pravo, ne iskosa, bez odsjaja sunca na ekranu.</li>
+<li>Ceo tekst treba da stane u kadar.</li>
+<li>Ako piše „Sa slike nije pročitano ništa“, slikaj ponovo ili upiši ručno.</li></ul>
+<h4>Pregled</h4><ul>
+<li>Gore u meniju biraš šta gledaš: zadaci, kilometraža, gorivo, troškovi…</li>
+<li>Dodirni stavku da vidiš sve podatke. Kod koordinata je „🧭 vodi me“ za navigaciju.</li>
+<li>📁 Arhiva prikazuje stare turnuse.</li></ul>
+<h4>Ispravke</h4><ul>
+<li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
+<li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
+<li>Ako upišeš isto dva puta, aplikacija upozori na duplikat.</li></ul>
+<h4>Nalog</h4><ul>
+<li>Novi vozač se registruje mejlom i lozinkom, pa čeka da ga Dragan odobri.</li>
+<li>Zaboravljena lozinka: na prijavi „Zaboravio sam lozinku“, stiže mejl.</li>
+<li>⏻ je odjava.</li>
+<li>Na telefonu: u pregledaču izaberi „Dodaj na početni ekran“ i aplikacija se otvara kao ikonica.</li></ul>
+</div>`;
+document.getElementById("helpBtn").onclick=()=>{popStack=[];showPop("Pomoć – kako se radi",HELP)};
 document.getElementById("outBtn").onclick=()=>authAct("logout");
 sb.auth.onAuthStateChange((ev)=>{if(ev=="PASSWORD_RECOVERY")authShow("newpass","Upiši novu lozinku.")});
 async function start(){
