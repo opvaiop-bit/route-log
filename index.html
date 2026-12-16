@@ -198,7 +198,7 @@ nav.menu button.on{background:linear-gradient(180deg,#3f9a2a,#1f5e14);color:#eaf
 <body>
 <div id="auth"><div class="abox metal" id="authBox"></div></div>
 <header id="hdr">
-  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="posBtn" title="Dvojna posada">👥</button><button class="out" id="helpBtn" title="Pomoć" style="font-weight:700">❓ Pomoć</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
+  <div class="hrow"><h1 id="ttl">🚛 Route Log</h1><button class="arch" id="archBtn">📁 Arhiva</button><button class="out" id="nalBtn" title="Putni nalog" style="font-weight:700">📄 Nalog</button><button class="out" id="posBtn" title="Dvojna posada">👥</button><button class="out" id="helpBtn" title="Pomoć" style="font-weight:700">❓ Pomoć</button><button class="out" id="outBtn" title="Odjava">⏻</button></div>
   <nav class="menu" id="menu"></nav>
   <div class="drop" id="drop"><button id="dropBtn"><span id="dropLbl"></span><span>▾</span></button><ul id="dropList"></ul></div>
 </header>
@@ -341,6 +341,7 @@ const HELP=`<div class="help">
 <li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
 <li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
 <li>Ako upišeš isto dva puta, aplikacija upozori na duplikat.</li></ul>
+<h4>📄 Putni nalog</h4><ul><li>Dugme 📄 Nalog gore: izabereš period od – do i ime kako te vodi firma (za dvojnu posadu i drugo ime).</li><li>Aplikacija pokaže pregled: zadatke, vožnju po danima (deljenu u ponoć, možeš da ispraviš), gorivo, agregat, mesta i troškove.</li><li>„Napravi PDF“ popuni pravi obrazac; pogledaš obe strane i preuzmeš.</li></ul>
 <h4>🏁 Početno i krajnje stanje</h4><ul><li>Na početku nedelje (posle odmora ili kad preuzmeš kamion) izaberi „🏁 Početno stanje“, a na kraju „🏁 Krajnje stanje“.</li><li>Slikaj tablu (km), kompjuter (ukupno litara), pokazivač goriva i ekran agregata – aplikacija popuni sama.</li><li>To su prvi i poslednji podaci u putnom nalogu; krajnje stanje jedne nedelje je početno sledeće.</li></ul>
 <h4>👥 Dvojna posada</h4><ul><li>Dugme 👥 gore: dopišeš drugog vozača (ime, mentor ili početnik). On ne pravi svoj nalog.</li><li>Kod polaska aplikacija pita ko vozi. Kad se menjate, izaberi „🔄 Zamena vozača“.</li><li>U 👥 vidiš koliko je ko danas vozio i kad je vreme za zamenu (4,5 h u komadu, 9 h dnevno).</li></ul>
 <h4>Nalog</h4><ul>
@@ -350,7 +351,7 @@ const HELP=`<div class="help">
 <li>Na telefonu: u pregledaču izaberi „Dodaj na početni ekran“ i aplikacija se otvara kao ikonica.</li></ul>
 </div>`;
 /* ---- dvojna posada ---- */
-const DRIVE_START=/polazak|nastavak vožnje|zamena vozača/i, DRIVE_STOP=/^pauza$|dolazak|kraj radnog|početak utovara|početak istovara/i;
+const DRIVE_START=/polazak|nastavak vožnje|zamena vozača/i, DRIVE_STOP=/^pauza\b(?!.*\d+\s*min)|dolazak|kraj radnog|početak utovara|početak istovara|utovar u toku|istovar u toku|odmor/i, PAUSE_MIN=/pauza\s*(\d+)\s*min/i;
 function imeVoz(id){if(!id)return ME.ime||"Ja";const c=POS.find(x=>x.id==id);return c?c.ime:"?"}
 function voziSad(){
  const t=new Date(),td=iso(t),now=t.getHours()*60+t.getMinutes(),m=s=>{const[a,b]=String(s||"0:0").split(":");return(+a)*60+(+b||0)};
@@ -358,6 +359,7 @@ function voziSad(){
  const tot={};let drv=false,st=0,who=null;
  for(const r of rows){const tp=String(r.tip||""),tm=m(r.time);
   if(DRIVE_START.test(tp)){if(drv)tot[who||""]=(tot[who||""]||0)+tm-st;drv=true;st=tm;who=r.za_volanom}
+  else if(drv&&PAUSE_MIN.test(tp)){st+=+tp.match(PAUSE_MIN)[1]}
   else if(DRIVE_STOP.test(tp)&&drv){tot[who||""]=(tot[who||""]||0)+tm-st;drv=false}}
  const kom=drv?Math.max(0,now-st):0;if(drv)tot[who||""]=(tot[who||""]||0)+kom;
  const ids=["",...POS.map(c=>String(c.id))],i=Math.max(0,ids.indexOf(String(who||"")));
@@ -374,6 +376,7 @@ function posPop(){popStack=[];const v=voziSad();
  showPop("👥 Dvojna posada",h)}
 async function posReload(){const cp=await sb.from("clanovi_posade").select("*").eq("aktivan",true).order("id");POS=cp.data||[];posPop()}
 document.getElementById("posBtn").onclick=posPop;
+document.getElementById("nalBtn").onclick=()=>window.nalogPop&&nalogPop();
 document.getElementById("helpBtn").onclick=()=>{popStack=[];showPop("Pomoć – kako se radi",HELP)};
 document.getElementById("outBtn").onclick=()=>authAct("logout");
 sb.auth.onAuthStateChange((ev)=>{if(ev=="PASSWORD_RECOVERY")authShow("newpass","Upiši novu lozinku.")});
@@ -591,6 +594,8 @@ document.addEventListener("click",e=>{
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
   if(x=="arhiviraj"){arhiviraj();return}
+  if(x=="nalogNext"){nalogReview();return}
+  if(x=="nalogPdf"){nalogPdf();return}
   if(x=="posadd"){const im=gv("p_ime");if(!im){alert("Upiši ime.");return}sb.from("clanovi_posade").insert({ime:im,uloga:gv("p_ul")||null}).then(({error})=>{if(error)alert(error.message);else posReload()});return}
   if(x=="posdel"){if(confirm("Da uklonim ovog vozača iz posade? (upisi ostaju)"))sb.from("clanovi_posade").update({aktivan:false}).eq("id",a.dataset.id).then(({error})=>{if(error)alert(error.message);else posReload()});return}
   if(x=="arhAll"){const all=Object.keys(SEC).flatMap(rowsOf).map(x=>x.d).sort();const t=new Date(),td=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");arhSave(all[0]||td,td,"sve završeno do "+dS(td));return}
@@ -790,5 +795,6 @@ document.addEventListener("click",e=>{
 window.addEventListener("resize",setHH);
 setHH();start();
 </script>
+<script src="nalog.js"></script>
 </body>
 </html>
