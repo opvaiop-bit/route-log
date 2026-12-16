@@ -325,6 +325,7 @@ async function load(){
  try{
   const res=await Promise.all(tabs.map(t=>sb.from(t).select("*").eq("obrisano",false).limit(5000)));
   tabs.forEach((t,i)=>{if(res[i].error)throw res[i].error;DB[t]=(res[i].data||[]).map(r=>({...r,_t:t}))});
+  const u=await sb.from("ulazi").select("*").limit(5000);DB.ulazi=u.data||[];
  }catch(e){document.getElementById("list").innerHTML=`<div class="empty">Baza se ne učitava: ${esc(e.message)}. Proveri internet i osveži stranicu.</div>`;return}
  render();
 }
@@ -591,8 +592,8 @@ function capFormK(d={}){
  set("f_mesto",CAP.place);set("f_coord",CAP.gps?CAP.gps.join(","):"")}
 function capFormZ(d={}){
  capShow(`<div class="cform">${fld("z_garnter","Garnter broj")}${fld("z_ref","Referentni broj")}${fld("z_loadno","Broj utovara")}${fld("z_de_broj","Istovarni broj")}
- ${fld("z_pu_addr","Utovar – adresa",0,1)}${fld("z_pu_date","Utovar – datum")}${fld("z_pu_time","Utovar – vreme")}${fld("z_pu_coord","Utovar – GPS")}
- ${fld("z_de_addr","Istovar – adresa",0,1)}${fld("z_de_date","Istovar – datum")}${fld("z_de_time","Istovar – vreme")}${fld("z_de_coord","Istovar – GPS")}
+ ${fld("z_pu_addr","Utovar – adresa",0,1)}${fld("z_pu_date","Utovar – datum")}${fld("z_pu_time","Utovar – vreme")}${fld("z_pu_coord","Utovar – GPS ulaza u firmu (kapija, ne rampa)")}
+ ${fld("z_de_addr","Istovar – adresa",0,1)}${fld("z_de_date","Istovar – datum")}${fld("z_de_time","Istovar – vreme")}${fld("z_de_coord","Istovar – GPS ulaza u firmu (kapija, ne rampa)")}
  ${fld("z_notes","Napomena",0,1)}</div>
  <div class="crow"><button class="cbtn" data-cact="saveZ">💾 Sačuvaj zadatak</button><button class="cbtn sec" data-cact="close">Odustani</button></div>`,"📋 Novi zadatak");
  const set=(i,v)=>{const el=document.getElementById(i);if(el&&v!=null)el.value=v};
@@ -602,14 +603,16 @@ function capFormZ(d={}){
  gateHints()}
 function akey(a){a=String(a||"");const pc=(a.match(/\b(?:[A-Z]{1,2}-)?(\d{4,5})\b/)||[])[1]||"";const nm=(a.toLowerCase().match(/[a-zčćšžđäöüé]{3,}/)||[""])[0];return {pc,nm}}
 function sameAddr(a,b){const x=akey(a),y=akey(b);return x.pc&&x.pc==y.pc&&x.nm&&x.nm==y.nm}
-function findGate(addr){if(!addr)return null;const c=[];
+function findGate(addr){if(!addr)return null;const c=[],K=akey(addr);
+ const sh=(DB.ulazi||[]).filter(u=>K.pc&&u.pc==K.pc&&u.naziv==K.nm).sort((a,b)=>b.potvrdjeno-a.potvrdjeno||String(b.poslednji).localeCompare(String(a.poslednji)));
+ if(sh.length)return {coord:sh[0].lat.toFixed(6)+","+sh[0].lon.toFixed(6),date:sh[0].poslednji,n:sh[0].potvrdjeno};
  (DB.zadaci||[]).forEach(z=>{[["pu_addr","pu_coord","pu_date"],["de_addr","de_coord","de_date"]].forEach(([a,k,d])=>{if(z[k]&&sameAddr(addr,z[a]))c.push({coord:z[k],date:z[d]})})});
  c.sort((a,b)=>String(toISO(b.date)).localeCompare(String(toISO(a.date))));return c[0]||null}
 function navUrl(c){return "https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(String(c).replace(/\s/g,""))}
 function gateHints(){const B=document.getElementById("capB");if(!B)return;B.querySelectorAll(".gate").forEach(e=>e.remove());
  [["z_pu_addr","z_pu_coord","Utovar"],["z_de_addr","z_de_coord","Istovar"]].forEach(([a,k,l])=>{const r=findGate(gv(a));if(!r)return;
   const box=document.createElement("div");box.className="gate note metal";box.style.marginTop="10px";
-  box.innerHTML=`<b>${l}: već si bio ovde</b> (${esc(dS(r.date))}). Ulaz u firmu: ${esc(r.coord)}<div class="crow"><button class="cbtn sec" data-cact="usegate" data-k="${k}" data-c="${esc(r.coord)}">📍 Upiši koordinate</button><a class="cbtn sec" style="text-align:center;text-decoration:none" href="${navUrl(r.coord)}" target="_blank" rel="noopener">🧭 Navigacija</a></div>`;
+  box.innerHTML=`<b>${l}: ulaz u firmu je poznat</b> (${r.n?"potvrđeno "+r.n+"×, poslednji put ":""}${esc(dS(r.date))}). ${esc(r.coord)}<div class="crow"><button class="cbtn sec" data-cact="usegate" data-k="${k}" data-c="${esc(r.coord)}">📍 Upiši koordinate</button><a class="cbtn sec" style="text-align:center;text-decoration:none" href="${navUrl(r.coord)}" target="_blank" rel="noopener">🧭 Navigacija</a></div>`;
   document.getElementById(k).closest(".cf").after(box)})}
 const XF={
  gorivo:{t:"gorivo",title:"⛽ Gorivo",f:[["date","Datum (dd.mm.gg)","d"],["time","Vreme","t"],["tk","Tegljač (registracija)"],["tp","Prikolica (registracija)"],["gorivo_k","Dizel tegljač (l)"],["adblue","AdBlue (l)"],["gorivo_p","Dizel agregat (l)"],["km","Km"],["notes","Mesto / napomena","p",1]]},
@@ -667,7 +670,9 @@ async function capSaveZ(){
  const row={id:"z"+Date.now()/1000,garnter:gv("z_garnter"),ref:gv("z_ref"),loadno:gv("z_loadno"),de_broj:gv("z_de_broj"),pu_addr:gv("z_pu_addr"),pu_date:toISO(gv("z_pu_date"))||gv("z_pu_date"),pu_time:gv("z_pu_time"),pu_coord:gv("z_pu_coord")||null,de_addr:gv("z_de_addr"),de_date:toISO(gv("z_de_date"))||gv("z_de_date"),de_time:gv("z_de_time"),de_coord:gv("z_de_coord")||null,notes:gv("z_notes"),done:false};
  const dz=row.garnter&&(DB.zadaci||[]).find(r=>String(r.garnter||"").trim()==row.garnter.trim());
  if(dz&&!confirm("Zadatak sa Garnter brojem "+row.garnter+" već postoji ("+dS(dz.pu_date)+").\n\nIpak da sačuvam?"))return;
- try{await supa("zadaci",row);capDone(`Zadatak ${row.garnter||row.ref||""} je upisan.`)}catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
+ try{await supa("zadaci",row);
+  for(const [a,c] of [[row.pu_addr,row.pu_coord],[row.de_addr,row.de_coord]]){const p=parseC(c),K=akey(a);if(p&&K.pc&&K.nm)sb.rpc("prijavi_ulaz",{p_pc:K.pc,p_naziv:K.nm,p_adresa:a,p_lat:p[0],p_lon:p[1]}).then(()=>{},()=>{})}
+  capDone(`Zadatak ${row.garnter||row.ref||""} je upisan.`)}catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 function capDone(msg){capShow(`<p class="cok">✔ ${esc(msg)}</p><div class="crow"><button class="cbtn" data-cact="again">📷 Još jedan</button><button class="cbtn sec" data-cact="close">Gotovo</button></div>`,"Sačuvano");load()}
 document.addEventListener("click",e=>{
  if(e.target.closest("#capFab")){capOpen();return}
