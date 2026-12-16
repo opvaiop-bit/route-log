@@ -220,7 +220,7 @@ let ME=null;
 const SEC={
  zadaci:{label:"Zadaci",tables:["zadaci"],date:r=>r.pu_date,two:true,
    title:r=>"Zadatak "+(r.idacs||r.garnter||""),
-   detail:[["Redni broj","idacs"],["Garnter","garnter"],["Referentni broj","ref"],["Broj utovara","loadno"],["Utovar – datum","pu_date","d"],["Utovar – vreme","pu_time"],["Utovar – adresa","pu_addr"],["Utovar – koordinate","pu_coord","c"],["Istovarni broj","de_broj"],["Istovar – datum","de_date","d"],["Istovar – vreme","de_time"],["Istovar – adresa","de_addr"],["Istovar – koordinate","de_coord","c"],["Ruta","ruta"],["Napomena","notes"],["Status","done","b"]]},
+   detail:[["Redni broj","idacs"],["Garnter","garnter"],["Referentni broj","ref"],["Broj utovara","loadno"],["Utovar – datum","pu_date","d"],["Utovar – vreme","pu_time"],["Utovar – adresa","pu_addr"],["Utovar – koordinate","pu_coord","c"],["Istovarni broj","de_broj"],["Istovar – datum","de_date","d"],["Istovar – vreme","de_time"],["Istovar – adresa","de_addr"],["Istovar – koordinate","de_coord","c"],["Ruta","ruta"],["Napomena","notes"],["Tekst zadatka","tekst"],["Status","done","b"]]},
  gorivo:{label:"Gorivo",icon:"⛽",tables:["gorivo"],date:r=>r.date,time:r=>r.time,
    place:r=>{const m=String(r.notes||"").match(/^[\s\S]*?\([A-Z]{1,3}\)/);return placeOf(m?m[0]:(r.notes||"").split(".")[0])||"Točenje"},sm:r=>[r.gorivo_k&&r.gorivo_k+" l",r.adblue&&"AdBlue "+r.adblue,r.gorivo_p&&"agregat "+r.gorivo_p].filter(Boolean).join(" · "),
    title:()=>"Gorivo",
@@ -453,7 +453,7 @@ function popEvents(k){
 }
 
 /* ===== IZMENA / OTKAZ / BRISANJE / ISTORIJA ===== */
-const LONG=/addr|notes|napomena|ruta|mesto/;
+const LONG=/addr|notes|napomena|ruta|mesto|tekst/;
 let ED=null;
 function actBar(r){const z=r._t=="zadaci";return `<div class="acts"><button class="act" data-act="edit">✏️ Izmeni</button>${z?`<button class="act" data-act="cancel">${r.otkazan?"↩ Vrati":"🚫 Otkaži"}</button>`:""}<button class="act red" data-act="del">🗑 Obriši</button><button class="act" data-act="hist">📜 Istorija</button></div>`}
 function edForm(){const r=find(cur);if(!r)return;const s=secOfTable(r._t);ED={id:cur,r};
@@ -556,7 +556,7 @@ function fillPlace(v){capFill("f_mesto",v);capFill("x_mesto",v);capFill("x_notes
 function capFill(id,v){const el=document.getElementById(id);if(el&&!el.value)el.value=v}
 const PR={
  km:`Ti si pomoćnik vozača kamiona. Na slikama je displej digitalnog tahografa i/ili instrument table kamiona. Pročitaj i vrati SAMO JSON (null ako nema, ne izmišljaj): {"vreme":"HH:MM","datum":"YYYY-MM-DD","km":"stanje kilometraže kao broj (tahograf ima prednost)","dnevna_voznja":"H:MM","radno_vreme":"H:MM","temperatura":"spoljna temp.","potrosnja":"sa jedinicom","prosek":"L/100km","rezim":"vožnja/rad/odmor/raspoloživost","ostalo":"kratko"}`,
- zadatak:`Ti si pomoćnik vozača kamiona. Na slikama je zadatak sa tableta i/ili poruka dispečera (poruka ima prednost). Vrati SAMO JSON (null ako nema): {"garnter":"Garnter/Gartner broj","ref":"referentni broj","loadno":"broj utovara","pu_addr":"firma, ulica, poštanski broj, mesto (oznaka države)","pu_date":"YYYY-MM-DD","pu_time":"","pu_coord":"lat,lon","de_addr":"","de_date":"YYYY-MM-DD","de_time":"","de_coord":"lat,lon","de_broj":"istovarni broj","roba":"","temp":"","zamena_paleta":"da/ne","poruka":"ostala uputstva, kratko"}`,
+ zadatak:`Ti si pomoćnik vozača kamiona. Na slikama je zadatak sa tableta i/ili poruka dispečera (poruka ima prednost). Vrati SAMO JSON (null ako nema): {"garnter":"Garnter/Gartner broj","ref":"referentni broj","loadno":"broj utovara","pu_addr":"firma, ulica, poštanski broj, mesto (oznaka države)","pu_date":"YYYY-MM-DD","pu_time":"","pu_coord":"lat,lon","de_addr":"","de_date":"YYYY-MM-DD","de_time":"","de_coord":"lat,lon","de_broj":"istovarni broj","roba":"","temp":"","zamena_paleta":"da/ne","poruka":"ostala uputstva, kratko","tekst":"ceo tekst poruke dispečera i zadatka sa slike, doslovno, na originalnom jeziku, red po red"}`,
  gorivo:`Na slici je račun sa pumpe ili ekran automata za gorivo (u firmi nema računa, samo brojevi na automatu). Vrati SAMO JSON (null ako nema): {"datum":"YYYY-MM-DD","vreme":"HH:MM","dizel_l":"litara dizela za kamion","adblue_l":"litara AdBlue","agregat_l":"litara za rashladni agregat ako je posebno","mesto":"grad i država","iznos":"ukupan iznos broj","valuta":"EUR/HUF/...","km":"kilometraža ako piše"}`,
  trosak:`Na slici je račun (putarina, parking, autohof, tuš, ostalo). Vrati SAMO JSON (null ako nema): {"naziv":"kratko na srpskom: putarina, parking, autohof, tuš, ostalo","datum":"YYYY-MM-DD","drzava":"oznaka države","iznos":"ukupno, broj","valuta":"EUR/HUF/...","placeno":"gotovina ili kartica","napomena":"kratko"}`,
  prikolica:`Na slici je protokol primopredaje prikolice ili ekran rashladnog agregata. Vrati SAMO JSON (null ako nema): {"tip":"zakačena ili otkačena","reg_broj_prikolice":"","datum":"YYYY-MM-DD","vreme":"HH:MM","radni_sati_agregata":"","kolicina_goriva":"","broj_paleta_na_prikolici":"","broj_paleta_u_paletarniku":"","broj_paleta_sa_robom":"","broj_praznih_paleta":"","broj_adr_sipki":"","napomena":"kratko"}`,
@@ -594,12 +594,12 @@ function capFormZ(d={}){
  capShow(`<div class="cform">${fld("z_garnter","Garnter broj")}${fld("z_ref","Referentni broj")}${fld("z_loadno","Broj utovara")}${fld("z_de_broj","Istovarni broj")}
  ${fld("z_pu_addr","Utovar – adresa",0,1)}${fld("z_pu_date","Utovar – datum")}${fld("z_pu_time","Utovar – vreme")}${fld("z_pu_coord","Utovar – GPS ulaza u firmu (kapija, ne rampa)")}
  ${fld("z_de_addr","Istovar – adresa",0,1)}${fld("z_de_date","Istovar – datum")}${fld("z_de_time","Istovar – vreme")}${fld("z_de_coord","Istovar – GPS ulaza u firmu (kapija, ne rampa)")}
- ${fld("z_notes","Napomena",0,1)}</div>
+ ${fld("z_notes","Napomena",0,1)}<label class="cf w"><span>Tekst zadatka (poruka dispečera, ceo tekst)</span><textarea id="z_tekst" rows="8"></textarea></label></div>
  <div class="crow"><button class="cbtn" data-cact="saveZ">💾 Sačuvaj zadatak</button><button class="cbtn sec" data-cact="close">Odustani</button></div>`,"📋 Novi zadatak");
  const set=(i,v)=>{const el=document.getElementById(i);if(el&&v!=null)el.value=v};
  ["garnter","ref","loadno","de_broj","pu_addr","pu_time","pu_coord","de_addr","de_time","de_coord"].forEach(k=>set("z_"+k,d[k]));
  set("z_pu_date",d.pu_date?dS(d.pu_date):"");set("z_de_date",d.de_date?dS(d.de_date):"");
- set("z_notes",[d.roba,d.temp&&"Temp "+d.temp,d.zamena_paleta&&"zamena paleta: "+d.zamena_paleta,d.poruka].filter(Boolean).join(". "));
+ set("z_tekst",d.tekst);set("z_notes",[d.roba,d.temp&&"Temp "+d.temp,d.zamena_paleta&&"zamena paleta: "+d.zamena_paleta,d.poruka].filter(Boolean).join(". "));
  gateHints()}
 function akey(a){a=String(a||"");const pc=(a.match(/\b(?:[A-Z]{1,2}-)?(\d{4,5})\b/)||[])[1]||"";const nm=(a.toLowerCase().match(/[a-zčćšžđäöüé]{3,}/)||[""])[0];return {pc,nm}}
 function sameAddr(a,b){const x=akey(a),y=akey(b);return x.pc&&x.pc==y.pc&&x.nm&&x.nm==y.nm}
@@ -667,7 +667,7 @@ async function capSaveK(){
   await supa("kilometraza",row);capDone(`Upisano: ${row.tip}, ${dS(date)} u ${row.time}.`)}
  catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 async function capSaveZ(){
- const row={id:"z"+Date.now()/1000,garnter:gv("z_garnter"),ref:gv("z_ref"),loadno:gv("z_loadno"),de_broj:gv("z_de_broj"),pu_addr:gv("z_pu_addr"),pu_date:toISO(gv("z_pu_date"))||gv("z_pu_date"),pu_time:gv("z_pu_time"),pu_coord:gv("z_pu_coord")||null,de_addr:gv("z_de_addr"),de_date:toISO(gv("z_de_date"))||gv("z_de_date"),de_time:gv("z_de_time"),de_coord:gv("z_de_coord")||null,notes:gv("z_notes"),done:false};
+ const row={id:"z"+Date.now()/1000,garnter:gv("z_garnter"),ref:gv("z_ref"),loadno:gv("z_loadno"),de_broj:gv("z_de_broj"),pu_addr:gv("z_pu_addr"),pu_date:toISO(gv("z_pu_date"))||gv("z_pu_date"),pu_time:gv("z_pu_time"),pu_coord:gv("z_pu_coord")||null,de_addr:gv("z_de_addr"),de_date:toISO(gv("z_de_date"))||gv("z_de_date"),de_time:gv("z_de_time"),de_coord:gv("z_de_coord")||null,notes:gv("z_notes"),tekst:gv("z_tekst")||null,done:false};
  const dz=row.garnter&&(DB.zadaci||[]).find(r=>String(r.garnter||"").trim()==row.garnter.trim());
  if(dz&&!confirm("Zadatak sa Garnter brojem "+row.garnter+" već postoji ("+dS(dz.pu_date)+").\n\nIpak da sačuvam?"))return;
  try{await supa("zadaci",row);
