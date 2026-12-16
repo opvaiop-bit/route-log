@@ -488,7 +488,7 @@ function popEvents(k){
 /* ===== IZMENA / OTKAZ / BRISANJE / ISTORIJA ===== */
 const LONG=/addr|notes|napomena|ruta|mesto|tekst/;
 let ED=null;
-function actBar(r){const z=r._t=="zadaci";return `<div class="acts"><button class="act" data-act="edit">✏️ Izmeni</button>${z?`<button class="act" data-act="cancel">${r.otkazan?"↩ Vrati":"🚫 Otkaži"}</button>`:""}<button class="act red" data-act="del">🗑 Obriši</button><button class="act" data-act="hist">📜 Istorija</button></div>`}
+function actBar(r){const z=r._t=="zadaci";return `<div class="acts"><button class="act" data-act="edit">✏️ Izmeni</button>${z?`<button class="act" data-act="zpu">▲ Završi utovar</button><button class="act" data-act="zde">▼ Završi istovar</button><button class="act" data-act="zdone">${r.done?"↩ Otvori ponovo":"✔ Završi zadatak"}</button>`:""}${z?`<button class="act" data-act="cancel">${r.otkazan?"↩ Vrati":"🚫 Otkaži"}</button>`:""}<button class="act red" data-act="del">🗑 Obriši</button><button class="act" data-act="hist">📜 Istorija</button></div>`}
 function edForm(){const r=find(cur);if(!r)return;const s=secOfTable(r._t);ED={id:cur,r};
  const f=s.detail.filter(([,,ty])=>ty!="b").map(([l,k,ty])=>{const raw=r[k]==null?"":String(r[k]);const v=ty=="d"&&toISO(raw)?dS(raw):raw;const big=LONG.test(k);
   return `<label class="cf${big?" w":""}"><span>${l}</span>${big?`<textarea data-k="${k}" data-ty="${ty||""}" rows="2">${esc(v)}</textarea>`:`<input data-k="${k}" data-ty="${ty||""}" value="${esc(v)}">`}</label>`}).join("");
@@ -537,6 +537,8 @@ document.addEventListener("click",e=>{
   if(x=="note"){const z=find(cur);if(z){popStack=[];showPop("Ruta i napomena",kvHtml({detail:[["Ruta","ruta"],["Napomena","notes"]]},z))}}
   if(x=="close")closeDetail();
   if(x=="edit")edForm();if(x=="edsave")edSave();if(x=="cancel")razForm("cancel");if(x=="del")razForm("del");if(x=="hist")hist();
+  if(x=="zpu"||x=="zde"){document.getElementById("pop").classList.remove("open");CAP={ev:x=="zpu"?"pu_out":"de_out",imgs:[],gps:null,place:""};capGPS();capPhoto();return}
+  if(x=="zdone"){const r=find(cur);if(r&&confirm(r.done?"Da otvorim zadatak ponovo?":"Da označim zadatak "+(r.garnter||"")+" kao završen?"))edPatch({...r,_t:"zadaci"},{done:!r.done,razlog_izmene:r.done?"ponovo otvoren":"završen"},r.done?"Zadatak je ponovo otvoren.":"Zadatak je završen.")}
   if(x=="cancelok"||x=="delok"){const raz=gv("ed_raz");if(!raz){alert("Upiši razlog.");return}
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
