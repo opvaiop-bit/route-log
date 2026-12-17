@@ -220,7 +220,7 @@ let TURNUS_START="1900-01-01";
 const GAP_DAYS=5;
 let ME=null,ARH=[],POS=[];
 const inArh=d=>ARH.some(a=>d>=a.od_datum&&d<=a.do_datum);
-const zArh=(r,d)=>ARH.some(a=>d>=a.od_datum&&d<=a.do_datum&&(!r.updated_at||!a.kad||new Date(r.updated_at)<=new Date(a.kad)));
+const zArh=(r,d)=>ARH.some(a=>d>=a.od_datum&&d<=a.do_datum&&(!r.zatvoren_at||!a.kad||new Date(r.zatvoren_at)<=new Date(a.kad)));
 
 const SEC={
  zadaci:{label:"Zadaci",tables:["zadaci"],date:r=>r.pu_date,two:true,
