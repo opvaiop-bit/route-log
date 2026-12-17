@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Navigacija</title>
+<style>
+body{margin:0;background:#0b0f0b;color:#e8ffe8;font-family:system-ui,sans-serif;text-align:center;padding:24px 16px}
+h1{font-size:28px;margin:8px 0 4px}
+p{font-size:20px;color:#9fd49f;margin:4px 0 24px}
+a.b{display:block;margin:16px auto;max-width:480px;padding:26px 10px;border-radius:18px;font-size:30px;font-weight:700;text-decoration:none}
+.s{background:#2ecc40;color:#041204}
+.g{background:#1e3a5f;color:#e8f2ff}
+.k{background:#333;color:#eee;font-size:24px}
+</style>
+</head>
+<body>
+<h1 id="n">Cilj</h1>
+<p id="c"></p>
+<a class="b s" id="sy">Otvori u Sygicu</a>
+<a class="b g" id="gm">Google mape</a>
+<a class="b k" id="cp" href="#">Kopiraj koordinate</a>
+<script>
+const q=new URLSearchParams(location.search);
+const ll=(q.get("ll")||"").replace(/\s/g,"");
+const name=q.get("n")||"Cilj";
+const ok=/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(ll);
+document.getElementById("n").textContent=name;
+document.getElementById("c").textContent=ok?ll:"Nema koordinata";
+if(ok){
+  const geo="geo:"+ll+"?q="+ll+"("+encodeURIComponent(name)+")";
+  const sy="intent://"+ll+"?q="+ll+"#Intent;scheme=geo;package=com.sygic.truck;S.browser_fallback_url="+encodeURIComponent("https://www.google.com/maps/dir/?api=1&destination="+ll)+";end";
+  document.getElementById("sy").href=/Android/i.test(navigator.userAgent)?sy:geo;
+  document.getElementById("gm").href="https://www.google.com/maps/dir/?api=1&destination="+ll+"&travelmode=driving";
+  document.getElementById("cp").onclick=e=>{e.preventDefault();navigator.clipboard&&navigator.clipboard.writeText(ll.replace(",",", "));e.target.textContent="Kopirano ✓";};
+  if(q.get("auto")!=="0"){setTimeout(()=>{location.href=document.getElementById("sy").href},300);}
+}
+</script>
+</body>
+</html>
