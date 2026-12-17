@@ -458,17 +458,21 @@ function render(){
   else{const e=iso(plus(dt(arch.week),6));all=all.filter(x=>x.d>=arch.week&&x.d<=e);ctx=crumb(`Nedelja <b>${weekNo(dt(arch.week))}</b> · ${dS(arch.week)} – ${dS(e)}`)}
 }
  }
- all.sort((x,y)=>y.d.localeCompare(x.d));
+ const gk=r=>String(r.loadno||r.garnter||r.ref||r.id||"").trim().toUpperCase();
+ all.sort((x,y)=>y.d.localeCompare(x.d)||(sec=="zadaci"?(gk(x.r).localeCompare(gk(y.r))||String(x.r.de_date||"").localeCompare(String(y.r.de_date||""))||String(x.r.de_time||"").localeCompare(String(y.r.de_time||""))):0));
  const s=SEC[sec];
  let h=ctx;
  if(!all.length){h+=`<div class="items metal"><div class="empty">${mode=="turnus"?`U tekućem turnusu još nema stavki za „${s.label}“. Novi upis ide preko zelenog dugmeta 📷 dole desno.`:"Za izabrani period nema stavki."}</div></div>`}
  else{
   if(s.two)h+=`<div class="hd"><span>▲ Utovar</span><span>▼ Istovar</span></div>`;
-  let zk=null,zb=false;
+  let zk=null,zb=false,zpu=null,zde=null;
   h+=`<div class="items metal">`+all.map(({r})=>{const id=r._t+"|"+r.id;
-   if(s.two){const k=String(r.loadno||r.garnter||r.ref||r.id).trim().toUpperCase();if(k!==zk){if(zk!==null)zb=!zb;zk=k}}
+   let hidePu=false,hideDe=false;
+   if(s.two){const k=String(r.loadno||r.garnter||r.ref||r.id).trim().toUpperCase();const pu=(placeOf(r.pu_addr)||"").toUpperCase(),de=(placeOf(r.de_addr)||"").toUpperCase();
+    if(k!==zk){if(zk!==null)zb=!zb;zk=k;zpu=new Set();zde=new Set()}
+    hidePu=!!pu&&zpu.has(pu);hideDe=!!de&&zde.has(de);zpu.add(pu);zde.add(de)}
    const c=(cur==id?" cur":"")+(r.otkazan?" otk":"")+(s.two&&zb?" zb":"");
-   if(s.two)return `<button class="it${c}" data-id="${esc(id)}"><span><div class="dt">${dS(r.pu_date)}</div><div class="pl">${esc(placeOf(r.pu_addr)||"—")}</div></span><span><div class="dt">${dS(r.de_date)}</div><div class="pl">${esc(placeOf(r.de_addr)||"—")}</div></span></button>`;
+   if(s.two)return `<button class="it${c}" data-id="${esc(id)}"><span>${hidePu?"":`<div class="dt">${dS(r.pu_date)}</div><div class="pl">${esc(placeOf(r.pu_addr)||"—")}</div>`}</span><span>${hideDe?"":`<div class="dt">${dS(r.de_date)}</div><div class="pl">${esc(placeOf(r.de_addr)||"—")}</div>`}</span></button>`;
    const sm=s.sm?s.sm(r):"";
    return `<button class="it one${c}" data-id="${esc(id)}"><span class="dt">${dS(s.date(r))}</span><span><div class="pl">${esc(s.place(r))}</div>${sm?`<div class="sm">${esc(sm)}</div>`:""}</span></button>`}).join("")+`</div>`}
  L.innerHTML=h;
