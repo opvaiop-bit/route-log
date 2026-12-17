@@ -648,7 +648,7 @@ const CAP_EV=[
  ["pocetno","🏁","Početno stanje (početak nedelje)","početno stanje"],
  ["krajnje","🏁","Krajnje stanje (kraj nedelje)","krajnje stanje"]];
 let CAP={ev:null,imgs:[],gps:null,place:""},capErr="";
-function capOpen(){CAP={ev:null,imgs:[],gps:null,place:""};capGPS();capShow(`<div class="cgrid">${CAP_EV.map(([k,i,l])=>`<button class="cev metal" data-cev="${k}"><span class="ci">${i}</span><span>${l}</span></button>`).join("")}</div>`,"Šta se desilo?")}
+function capOpen(){CAP={ev:null,imgs:[],gps:null,place:""};capGPS();capShow(`<div class="cgrid">${CAP_EV.filter(x=>x[0]!="zamena_voz"||(POS&&POS.length)).map(([k,i,l])=>`<button class="cev metal" data-cev="${k}"><span class="ci">${i}</span><span>${l}</span></button>`).join("")}</div>`,"Šta se desilo?")}
 function capShow(html,t){document.getElementById("capT").textContent=t;document.getElementById("capB").innerHTML=html;document.getElementById("cap").classList.add("open")}
 function capClose(force){const b=document.getElementById("capB");
  if(!force&&b.querySelector(".cform")&&!confirm("Upis NIJE sačuvan.\n\nDa izađem bez čuvanja?\n(Odustani = vrati se i pritisni 💾 Sačuvaj)"))return;
