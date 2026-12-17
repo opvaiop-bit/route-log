@@ -220,6 +220,7 @@ let TURNUS_START="1900-01-01";
 const GAP_DAYS=5;
 let ME=null,ARH=[],POS=[];
 const inArh=d=>ARH.some(a=>d>=a.od_datum&&d<=a.do_datum);
+const zArh=(r,d)=>ARH.some(a=>d>=a.od_datum&&d<=a.do_datum&&(!r.updated_at||!a.kad||new Date(r.updated_at)<=new Date(a.kad)));
 
 const SEC={
  zadaci:{label:"Zadaci",tables:["zadaci"],date:r=>r.pu_date,two:true,
@@ -449,7 +450,7 @@ function render(){
  menu();setHH();
  const L=document.getElementById("list");
  let all=rowsOf(sec),ctx="";
- if(mode=="turnus"){all=all.filter(x=>(x.r._t=="zadaci"&&!x.r.done&&!x.r.otkazan)||!inArh(x.d));ctx=`<div class="ctx"><span>Tekući upisi (bez arhiviranih)</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
+ if(mode=="turnus"){all=all.filter(x=>x.r._t=="zadaci"?((!x.r.done&&!x.r.otkazan)||!zArh(x.r,x.d)):!inArh(x.d));ctx=`<div class="ctx"><span>Tekući upisi (bez arhiviranih)</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
  else{
   if(arch.range){const[ra,rb]=arch.range;all=all.filter(x=>x.d>=ra&&x.d<=rb);ctx=`<div class="ctx"><span>Period <b>${dS(ra)} – ${dS(rb)}</b></span><span class="sp"></span><button data-act="archhome">← Arhiva</button></div>`}
   else{
