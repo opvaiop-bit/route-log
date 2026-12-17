@@ -72,6 +72,7 @@ nav.menu button.on{background:linear-gradient(180deg,#3f9a2a,#1f5e14);color:#eaf
 .it{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #00000080;padding:12px}
 .it:first-child{border-top:0}
 .it.one{grid-template-columns:auto 1fr}
+.it.zb{background:#ffffff14;box-shadow:inset 4px 0 0 #7fb8ff88}
 .it:hover{background:#26331f}
 .it.cur{background:#1f3a16;box-shadow:inset 5px 0 0 var(--g),0 0 12px #5dff3a33 inset}
 .it .dt{font-weight:700;color:var(--g);font-size:16px;letter-spacing:.03em}
@@ -463,7 +464,10 @@ function render(){
  if(!all.length){h+=`<div class="items metal"><div class="empty">${mode=="turnus"?`U tekućem turnusu još nema stavki za „${s.label}“. Novi upis ide preko zelenog dugmeta 📷 dole desno.`:"Za izabrani period nema stavki."}</div></div>`}
  else{
   if(s.two)h+=`<div class="hd"><span>▲ Utovar</span><span>▼ Istovar</span></div>`;
-  h+=`<div class="items metal">`+all.map(({r})=>{const id=r._t+"|"+r.id,c=(cur==id?" cur":"")+(r.otkazan?" otk":"");
+  let zk=null,zb=false;
+  h+=`<div class="items metal">`+all.map(({r})=>{const id=r._t+"|"+r.id;
+   if(s.two){const k=String(r.loadno||r.garnter||r.ref||r.id).trim().toUpperCase();if(k!==zk){if(zk!==null)zb=!zb;zk=k}}
+   const c=(cur==id?" cur":"")+(r.otkazan?" otk":"")+(s.two&&zb?" zb":"");
    if(s.two)return `<button class="it${c}" data-id="${esc(id)}"><span><div class="dt">${dS(r.pu_date)}</div><div class="pl">${esc(placeOf(r.pu_addr)||"—")}</div></span><span><div class="dt">${dS(r.de_date)}</div><div class="pl">${esc(placeOf(r.de_addr)||"—")}</div></span></button>`;
    const sm=s.sm?s.sm(r):"";
    return `<button class="it one${c}" data-id="${esc(id)}"><span class="dt">${dS(s.date(r))}</span><span><div class="pl">${esc(s.place(r))}</div>${sm?`<div class="sm">${esc(sm)}</div>`:""}</span></button>`}).join("")+`</div>`}
