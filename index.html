@@ -299,11 +299,14 @@ function errSr(e){const m=String(e&&e.message||e||"");
  if(/Invalid login/i.test(m))return"Pogrešan mejl ili lozinka.";
  if(/Email not confirmed/i.test(m))return"Mejl još nije potvrđen. Otvori poruku koju si dobio i klikni na link.";
  if(/already registered|already exists/i.test(m))return"Nalog sa tim mejlom već postoji. Probaj prijavu ili zaboravljenu lozinku.";
+ if(/already registered|Database error saving new user|already been registered/i.test(m))return"Nalog sa ovim mejlom već postoji. Pogledaj mejl (i neželjenu poštu), klikni na link za potvrdu, pa se prijavi.";
  if(/rate limit|too many/i.test(m))return"Previše pokušaja. Sačekaj malo pa probaj ponovo.";
  if(/Password should be/i.test(m))return"Lozinka je prekratka ili preslaba.";
  if(/expired|invalid.*token|otp/i.test(m))return"Kod ili link je istekao ili nije dobar. Traži novu poruku.";
  return m||"Nešto nije u redu.";}
+let AUTH_BUSY=false;
 async function authAct(a){
+ if(AUTH_BUSY)return;AUTH_BUSY=true;
  try{
   if(a=="login"){const{error}=await sb.auth.signInWithPassword({email:av("a_mail"),password:av("a_pass")});if(error)throw error;await start()}
   if(a=="signup"){const p=av("a_pass");if(p.length<8)return authShow("up","Lozinka mora imati najmanje 8 znakova.",1);if(p!==av("a_pass2"))return authShow("up","Lozinke se ne poklapaju.",1);if(!av("a_ime"))return authShow("up","Upiši ime i prezime.",1);
@@ -314,7 +317,7 @@ async function authAct(a){
   if(a=="setpass"){const p=av("a_pass");if(p.length<8)return authShow("newpass","Lozinka mora imati najmanje 8 znakova.",1);if(p!==av("a_pass2"))return authShow("newpass","Lozinke se ne poklapaju.",1);const{error}=await sb.auth.updateUser({password:p});if(error)throw error;await start()}
   if(a=="recheck")await start();
   if(a=="logout"){await sb.auth.signOut();ME=null;DB={};authShow("in")}
- }catch(e){authShow(aMode,errSr(e),1)}}
+ }catch(e){authShow(aMode,errSr(e),1)}finally{AUTH_BUSY=false}}
 document.addEventListener("click",e=>{const m=e.target.closest("[data-am]");if(m){authShow(m.dataset.am);return}const a=e.target.closest("[data-aa]");if(a)authAct(a.dataset.aa)});
 document.addEventListener("keydown",e=>{if(e.key=="Enter"&&document.getElementById("auth").classList.contains("open")){const b=document.querySelector("#authBox .cbtn");if(b)b.click()}});
 const HELP=`<div class="help">
