@@ -634,8 +634,12 @@ const CAP_EV=[
  ["start","🟢","Početak radnog vremena","početak radnog vremena"],
  ["polazak","🚛","Polazak (početak vožnje)","polazak / početak vožnje"],
  ["pu_in","▲","Dolazak na utovar","dolazak na utovar"],
+ ["pu_start","⏱","Početak utovara","početak utovara"],
+ ["pu_end","⏱","Kraj utovara","kraj utovara"],
  ["pu_out","▲","Kraj utovara / polazak","kraj utovara / polazak"],
  ["de_in","▼","Dolazak na istovar","dolazak na istovar"],
+ ["de_start","⏱","Početak istovara","početak istovara"],
+ ["de_end","⏱","Kraj istovara","kraj istovara"],
  ["de_out","▼","Kraj istovara / polazak","kraj istovara / polazak"],
  ["pauza","☕","Pauza","pauza"],
  ["pauza_kraj","▶","Kraj pauze","kraj pauze / nastavak vožnje"],
@@ -799,11 +803,25 @@ async function capSaveZ(){
  try{await supa("zadaci",row);
   for(const [a,c] of [[row.pu_addr,row.pu_coord],[row.de_addr,row.de_coord]]){const p=parseC(c),K=akey(a);if(p&&K.pc&&K.nm)sb.rpc("prijavi_ulaz",{p_pc:K.pc,p_naziv:K.nm,p_adresa:a,p_lat:p[0],p_lon:p[1]}).then(()=>{},()=>{})}
   capDone(`Zadatak ${row.garnter||row.ref||""} je upisan.`)}catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
+const QUICK_EV=["pu_start","pu_end","de_start","de_end"];
+function gpsNow(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res([p.coords.latitude.toFixed(7),p.coords.longitude.toFixed(7)]),()=>res(CAP.gps||null),{enableHighAccuracy:true,timeout:10000,maximumAge:30000})})}
+async function capQuick(){const e=CAP_EV.find(x=>x[0]==CAP.ev);
+ capShow(`<p class="chint" style="font-size:22px">⏱ Upisujem: ${esc(e[2])}…</p>`,e[2]);
+ const d=new Date(),date=iso(d),time=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+ const g=await gpsNow();
+ const all=(DB.kilometraza||[]).filter(r=>r.redni_broj&&!r.obrisano).sort((a,b)=>a.redni_broj-b.redni_broj);
+ const last=all[all.length-1]||{},lastKm=[...all].reverse().find(r=>String(r.km||"").trim())||{};
+ const mx=Math.max(0,...(DB.kilometraza||[]).map(x=>x.redni_broj||0));
+ const row={id:"k"+Date.now()/1000,redni_broj:mx+1,tip:e[3],date,time,mesto:last.mesto||"",coord:g?g.join(","):null,km:String(lastKm.km||""),notes:"Brzi upis dugmetom (bez slike); km preuzet iz poslednjeg upisa."};
+ try{await supa("kilometraza",row);
+  const map=g?`<p style="font-size:20px"><a href="https://www.google.com/maps?q=${g.join(",")}" target="_blank">📍 Pogledaj na Google mapi</a></p>`:`<p class="chint">Lokacija nije dobijena.</p>`;
+  capShow(`<p class="cok" style="font-size:24px">✔ ${esc(e[2])}: ${dS(date)} u ${time}</p>${map}<div class="crow"><button class="cbtn sec" data-cact="close">Gotovo</button></div>`,"Sačuvano");load()}
+ catch(x){capShow(`<p class="cerr">Nije sačuvano: ${esc(x.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 function capDone(msg){capShow(`<p class="cok">✔ ${esc(msg)}</p><div class="crow"><button class="cbtn" data-cact="again">📷 Još jedan</button><button class="cbtn sec" data-cact="close">Gotovo</button></div>`,"Sačuvano");load()}
 document.addEventListener("click",e=>{
  if(e.target.closest("#capFab")){capOpen();return}
  if(e.target.id=="cap"||e.target.closest("[data-cact=close]")){capClose();return}
- const ev=e.target.closest("[data-cev]");if(ev){CAP.ev=ev.dataset.cev;capPhoto();return}
+ const ev=e.target.closest("[data-cev]");if(ev){CAP.ev=ev.dataset.cev;if(QUICK_EV.includes(CAP.ev))capQuick();else capPhoto();return}
  const a=e.target.closest("[data-cact]");if(!a)return;const x=a.dataset.cact;
  if(x=="saveK")capSaveK();if(x=="saveZ")capSaveZ();if(x=="saveX")capSaveX();if(x=="usegate"){const el=document.getElementById(a.dataset.k);if(el)el.value=a.dataset.c;a.textContent="✔ Upisano"}if(x=="read")capRead();if(x=="noimg")openForm({},"");if(x=="again")capOpen();
 });
