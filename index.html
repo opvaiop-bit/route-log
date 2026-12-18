@@ -901,6 +901,8 @@ async function capSaveZ(){
   capDone(`Zadatak ${row.garnter||row.ref||""} je upisan.`)}catch(e){capShow(`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p><div class="crow"><button class="cbtn sec" data-cact="close">Zatvori</button></div>`,"Greška")}}
 const QUICK_EV=["pu_start","pu_end","de_start","de_end"];
 function gpsNow(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res([p.coords.latitude.toFixed(7),p.coords.longitude.toFixed(7)]),()=>res(CAP.gps||null),{enableHighAccuracy:true,timeout:10000,maximumAge:30000})})}
+function capQuickAsk(){const e=CAP_EV.find(x=>x[0]==CAP.ev);const d=new Date(),t=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+ capShow(`<p style="font-size:26px;font-weight:700;line-height:1.35">Da li si siguran da upisujem<br><span style="color:var(--g)">${esc(e[2])}</span><br>danas, ${dS(iso(d))} u ${t}?</p><div class="crow"><button class="cbtn" data-cact="qok">✔ Da, upiši</button><button class="cbtn sec" data-cact="close">✖ Odustani</button></div>`,e[2])}
 async function capQuick(){const e=CAP_EV.find(x=>x[0]==CAP.ev);
  capShow(`<p class="chint" style="font-size:22px">⏱ Upisujem: ${esc(e[2])}…</p>`,e[2]);
  const d=new Date(),date=iso(d),time=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
@@ -917,9 +919,9 @@ function capDone(msg){capShow(`<p class="cok">✔ ${esc(msg)}</p><div class="cro
 document.addEventListener("click",e=>{
  if(e.target.closest("#capFab")){capOpen();return}
  if(e.target.id=="cap"||e.target.closest("[data-cact=close]")){capClose();return}
- const ev=e.target.closest("[data-cev]");if(ev){CAP.ev=ev.dataset.cev;if(QUICK_EV.includes(CAP.ev))capQuick();else capPhoto();return}
+ const ev=e.target.closest("[data-cev]");if(ev){CAP.ev=ev.dataset.cev;if(QUICK_EV.includes(CAP.ev))capQuickAsk();else capPhoto();return}
  const a=e.target.closest("[data-cact]");if(!a)return;const x=a.dataset.cact;
- if(x=="saveK")capSaveK();if(x=="saveZ")capSaveZ();if(x=="saveX")capSaveX();if(x=="usegate"){const el=document.getElementById(a.dataset.k);if(el)el.value=a.dataset.c;a.textContent="✔ Upisano"}if(x=="read")capRead();if(x=="noimg")openForm({},"");if(x=="again")capOpen();
+ if(x=="qok"){capQuick();return}if(x=="saveK")capSaveK();if(x=="saveZ")capSaveZ();if(x=="saveX")capSaveX();if(x=="usegate"){const el=document.getElementById(a.dataset.k);if(el)el.value=a.dataset.c;a.textContent="✔ Upisano"}if(x=="read")capRead();if(x=="noimg")openForm({},"");if(x=="again")capOpen();
 });
 
 window.addEventListener("resize",setHH);
