@@ -208,6 +208,8 @@ nav.menu button.on{background:linear-gradient(180deg,var(--a1),var(--a2));color:
 .vb.bez{color:var(--text2);font-weight:600;font-style:italic}
 .vb.vz{color:var(--g2);font-weight:600}
 .vb.vz:hover{border-color:var(--g)}
+#capFab{width:auto;height:auto;min-height:72px;border-radius:40px;padding:10px 22px 10px 18px;display:flex;align-items:center;gap:10px;font-size:34px}
+#capFab span{font-size:20px;font-weight:700;color:#fff;letter-spacing:.03em;text-transform:uppercase}
 /* ===== TEME (Izgled) ===== */
 html[data-tema="tahograf"]{--bg:#0d0b07;--bg2:#15110a;--card:#1d1810;--card2:#262016;--border:#4a3f2b;
  --g:#ffb000;--g2:#ffd27a;--gd:#a86f00;--red:#e0412b;--red2:#ff6a4d;--text:#f4e9cf;--text2:#ad9c7d;
@@ -245,7 +247,7 @@ html[data-tema="dan"] .it{border-top-color:#00000022}
 </div>
 <div class="pop" id="pop" role="dialog" aria-modal="true"><div class="pbox"><div class="phd"><button class="pb" id="popBack" hidden>‹</button><h3 id="popT"></h3><button data-act="pclose" aria-label="Zatvori">✕</button></div><div class="pbody" id="popB"></div></div></div>
 
-<button id="capFab" aria-label="Slikaj i upiši">📷</button>
+<button id="capFab" aria-label="Šta se dešava">📷<span>Šta se dešava</span></button>
 <div class="pop" id="cap" role="dialog" aria-modal="true"><div class="pbox"><div class="phd"><h3 id="capT"></h3><button data-cact="close" aria-label="Zatvori">✕</button></div><div class="pbody" id="capB"></div></div></div>
 
 <script>
@@ -360,7 +362,7 @@ document.addEventListener("keydown",e=>{if(e.key=="Enter"&&document.getElementBy
 const HELP=`<div class="help">
 <h4>Šta je Route Log</h4><p>Dnevnik vožnje za vozača. Upisuješ zadatke, kilometražu, gorivo, prikolice, palete i troškove. Na kraju nedelje se iz toga pravi putni nalog. Svaki vozač vidi samo svoje upise.</p>
 <h4>📷 Novi upis – zeleno dugme dole desno</h4><ul>
-<li>Pritisni 📷 i izaberi šta se desilo: polazak, dolazak na utovar ili istovar, pauza, kraj rada, granica, novi zadatak, gorivo, zamena prikolice, zamena paleta ili trošak.</li>
+<li>Pritisni zeleno dugme „📷 Šta se dešava“ i izaberi događaj. Za dolaske i polaske aplikacija pita da slikaš tahograf, displej sa vremenima vožnje ili oba. Izbor: polazak, dolazak na utovar ili istovar, pauza, kraj rada, granica, novi zadatak, gorivo, zamena prikolice, zamena paleta ili trošak.</li>
 <li>Slikaj (tahograf, tablet sa zadatkom, račun, automat na pumpi) ili izaberi sliku iz galerije. Može i više slika odjednom.</li>
 <li>Pritisni „✔ Pročitaj sa slike“. Posle nekoliko sekundi polja se sama popune.</li>
 <li>Proveri šta je upisano, ispravi ako treba i pritisni „💾 Sačuvaj“.</li>
@@ -752,7 +754,7 @@ const CAP_EV=[
  ["pocetno","🏁","Početno stanje (početak nedelje)","početno stanje"],
  ["krajnje","🏁","Krajnje stanje (kraj nedelje)","krajnje stanje"]];
 let CAP={ev:null,imgs:[],gps:null,place:""},capErr="";
-function capOpen(){CAP={ev:null,imgs:[],gps:null,place:""};capGPS();capShow(`<div class="cgrid">${CAP_EV.filter(x=>x[0]!="zamena_voz"||(POS&&POS.length)).map(([k,i,l])=>`<button class="cev metal" data-cev="${k}"><span class="ci">${i}</span><span>${l}</span></button>`).join("")}</div>`,"Šta se desilo?")}
+function capOpen(){CAP={ev:null,imgs:[],gps:null,place:""};capGPS();capShow(`<div class="cgrid">${CAP_EV.filter(x=>x[0]!="zamena_voz"||(POS&&POS.length)).map(([k,i,l])=>`<button class="cev metal" data-cev="${k}"><span class="ci">${i}</span><span>${l}</span></button>`).join("")}</div>`,"Šta se dešava?")}
 function capShow(html,t){document.getElementById("capT").textContent=t;document.getElementById("capB").innerHTML=html;document.getElementById("cap").classList.add("open")}
 function capClose(force){const b=document.getElementById("capB");
  if(!force&&b.querySelector(".cform")&&!confirm("Upis NIJE sačuvan.\n\nDa izađem bez čuvanja?\n(Odustani = vrati se i pritisni 💾 Sačuvaj)"))return;
@@ -783,6 +785,8 @@ VAŽNO za ekran „Driving data“ na tabli: red bez oznake ili sa ikonom volana
 let CAP_IMGS=[];
 function capPhoto(){CAP_IMGS=[];const e=CAP_EV.find(x=>x[0]==CAP.ev);
  const hint={pocetno:"Slikaj tablu (km), kompjuter (ukupno litara), pokazivač goriva i ekran agregata.",krajnje:"Slikaj tablu (km), kompjuter (ukupno litara), pokazivač goriva i ekran agregata.",zadatak:"Slikaj zadatak sa tableta i poruku dispečera.",gorivo:"Slikaj račun sa pumpe. U Lambachu slikaj brojeve na automatu.",trosak:"Slikaj račun.",prikolica:"Slikaj protokol prikolice ili ekran agregata.",palete:"Slikaj paletni list."}[CAP.ev]||"Slikaj tahograf ili tablu.";
+ const km=!["pocetno","krajnje","zadatak","gorivo","trosak","prikolica","palete"].includes(CAP.ev);
+ if(km){capShow(`<p class="chint" style="font-size:22px">Šta slikaš? Može jedno ili oba, pa pritisni „Pročitaj sve slike“.</p><label class="cbig metal">📷 Slikaj tahograf<input type="file" id="capFileT" accept="image/*" capture="environment" hidden></label><label class="cbig metal" style="margin-top:10px">📷 Slikaj displej (vremena vožnje)<input type="file" id="capFileD" accept="image/*" capture="environment" hidden></label><label class="cbig metal" style="margin-top:10px;font-size:22px;border-style:dotted">🖼 Iz galerije<input type="file" id="capFile2" accept="image/*" multiple hidden></label><div id="capThumbs" class="cthumbs"></div><div class="crow"><button class="cbtn" data-cact="read" id="capRead" disabled>✔ Pročitaj sve slike</button><button class="cbtn sec" data-cact="noimg">Bez slike, ručno</button></div>`,e[1]+" "+e[2]);return}
  capShow(`<p class="chint">${hint}</p><label class="cbig metal">📷 Slikaj<input type="file" id="capFile" accept="image/*" capture="environment" hidden></label><label class="cbig metal" style="margin-top:10px">🖼 Iz galerije<input type="file" id="capFile2" accept="image/*" multiple hidden></label><div id="capThumbs" class="cthumbs"></div><div class="crow"><button class="cbtn" data-cact="read" id="capRead" disabled>✔ Pročitaj sa slike</button><button class="cbtn sec" data-cact="noimg">Bez slike, ručno</button></div>`,e[1]+" "+e[2])}
 async function shrink(file){const img=await createImageBitmap(file);const s=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",.85))}
 function b64(blob){return new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(blob)})}
@@ -795,10 +799,11 @@ async function capRead(){capShow(`<div class="loading" style="font-size:24px">Č
  catch(e){err="Slika nije pročitana ("+(e.message||"greška")+"). Upiši ručno."}
  openForm(d,err)}
 function openForm(d,err){XF[CAP.ev]?capFormX(CAP.ev,d):CAP.ev=="zadatak"?capFormZ(d):capFormK(d);if(err)document.getElementById("capB").insertAdjacentHTML("afterbegin",`<p class="cerr">${esc(err)}</p>`)}
-document.addEventListener("change",async e=>{if(e.target.id!="capFile"&&e.target.id!="capFile2")return;
+document.addEventListener("change",async e=>{if(!/^capFile/.test(e.target.id||""))return;
  for(const f of e.target.files){try{CAP_IMGS.push(await shrink(f))}catch(_){}}
  document.getElementById("capThumbs").innerHTML=CAP_IMGS.map((b,i)=>`<img alt="slika ${i+1}" src="${URL.createObjectURL(b)}">`).join("");
- document.getElementById("capRead").disabled=!CAP_IMGS.length;e.target.value=""});
+ const rb=document.getElementById("capRead");rb.disabled=!CAP_IMGS.length;if(CAP_IMGS.length>1)rb.textContent=`✔ Pročitaj sve slike (${CAP_IMGS.length})`;
+ const lb=e.target.closest("label");if(lb&&e.target.id!="capFile2"&&!lb.dataset.ok){lb.dataset.ok=1;lb.firstChild.textContent=lb.firstChild.textContent.replace("📷","✔")}e.target.value=""});
 function nowT(){const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
 function fld(id,l,v,big){return `<label class="cf${big?" w":""}"><span>${l}</span>${big?`<textarea id="${id}" rows="3"></textarea>`:`<input id="${id}">`}</label>`}
 function capFormK(d={}){
