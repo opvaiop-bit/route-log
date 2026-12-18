@@ -583,6 +583,8 @@ function vozInfo(z,who){
  const uk=dani.reduce((n,x)=>n+x[1],0),dan=voziDan(today).tot[k]||0;
  let h=`<div class="help"><p style="font-size:24px">Danas za volanom: <b style="font-size:30px;color:var(--g)">${hm(dan)} h</b>${dan>540?" ⚠️ preko 9 h":""}</p>`;
  if(dani.length>1||!dani.length||dani[0][0]!=today){h+=`<h4>Po danima u ovom zadatku</h4>`+dani.map(([d,n])=>`<div class="prow"><span class="tm">${dS(d)}</span><span class="pl">${hm(n)} h${d==today?" · danas":""}</span></div>`).join("")+`<p style="font-size:22px">Ukupno u zadatku: <b>${hm(uk)} h</b></p>`}
+ const t0=new Date(),w0=plus(t0,-((t0.getDay()+6)%7)),DN=["Pon","Uto","Sre","Čet","Pet","Sub","Ned"];let wk=0;
+ h+=`<h4>Ova nedelja, ponedeljak – nedelja</h4>`+DN.map((n,i)=>{const x=iso(plus(w0,i));if(x>today)return `<div class="prow" style="opacity:.45"><span class="tm">${n} ${dS(x)}</span><span class="pl">—</span></div>`;const v=voziDan(x).tot[k]||0;wk+=v;return `<div class="prow"><span class="tm">${n} ${dS(x)}</span><span class="pl">${hm(v)} h${x==today?" · danas":""}</span></div>`}).join("")+`<p style="font-size:24px">Ukupno ove nedelje: <b style="color:var(--g)">${hm(wk)} h</b></p>`;
  h+=`<p class="chint">Računa se iz upisa polaska, pauza i dolazaka.</p></div>`;
  popStack=[];showPop("👤 "+imeVoz(who),h)}
 function zadDetail(r){
