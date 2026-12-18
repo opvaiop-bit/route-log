@@ -285,7 +285,7 @@ const KM={label:"Kilometraža",short:"Km",icon:"🛣️",tables:["kilometraza"],
 const EV={gorivo:SEC.gorivo,prikolice:SEC.prikolice,troskovi:SEC.troskovi,palete:SEC.palete,km:KM};
 const EVORD=["gorivo","prikolice","troskovi","palete","km"];
 
-let DB={}, sec="zadaci", mode="turnus", arch={turn:null,week:null,day:null}, cur=null, popStack=[];
+let sveNed=false, DB={}, sec="zadaci", mode="turnus", arch={turn:null,week:null,day:null}, cur=null, popStack=[];
 
 /* ---- pomoćne ---- */
 function toISO(v){if(!v)return null;const s=String(v).trim();let m;
@@ -371,7 +371,7 @@ const HELP=`<div class="help">
 <h4>Pregled</h4><ul>
 <li>Gore u meniju biraš šta gledaš: zadaci, kilometraža, gorivo, troškovi…</li>
 <li>Dodirni stavku da vidiš sve podatke. Kod koordinata je „🧭 vodi me“ za navigaciju.</li>
-<li>🗄 Arhiviraj: biraš „sve završeno do danas“ ili sam izabereš period od – do. Ništa se ne briše, a nezavršeni zadaci ostaju na vidiku.</li><li>U 📁 Arhivi, pod „Moje arhive“, stoje periodi tačno onako kako si ih arhivirao. Dodirni period da vidiš njegove upise.</li><li>📁 Arhiva prikazuje stare nedelje i turnuse. Na vrhu Arhive je i 📅 Period od – do: izabereš dva datuma i vidiš sve upise između njih.</li></ul>
+<li>Na početnoj strani vidiš samo tekući (otvoren) zadatak. Dugme „📅 Ove nedelje“ pokaže sve zadatke od ponedeljka do nedelje, a „← Samo tekući“ te vraća.</li><li>Kad napraviš putni nalog, taj period sam ode u arhivu. Nezavršen zadatak ostaje na vidiku i prelazi u sledeću nedelju.</li><li>🗄 Arhiviraj: biraš „sve završeno do danas“ ili sam izabereš period od – do. Ništa se ne briše, a nezavršeni zadaci ostaju na vidiku.</li><li>U 📁 Arhivi, pod „Moje arhive“, stoje periodi tačno onako kako si ih arhivirao. Dodirni period da vidiš njegove upise.</li><li>📁 Arhiva prikazuje stare nedelje i turnuse. Na vrhu Arhive je i 📅 Period od – do: izabereš dva datuma i vidiš sve upise između njih.</li></ul>
 <h4>Ispravke</h4><ul>
 <li>U detaljima stavke: ✏️ Izmeni, 🚫 Otkaži (samo zadatak), 🗑 Obriši, 📜 Istorija.</li>
 <li>Za svaku izmenu se upisuje razlog. Ništa se ne briše zauvek – sve ostaje u istoriji.</li>
@@ -494,7 +494,16 @@ function render(){
  menu();setHH();
  const L=document.getElementById("list");
  let all=rowsOf(sec),ctx="";
- if(mode=="turnus"){all=all.filter(x=>x.r._t=="zadaci"?((!x.r.done&&!x.r.otkazan)||!zArh(x.r,x.d)):!inArh(x.d));ctx=`<div class="ctx"><span>Tekući upisi (bez arhiviranih)</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
+ if(mode=="turnus"){all=all.filter(x=>x.r._t=="zadaci"?((!x.r.done&&!x.r.otkazan)||!zArh(x.r,x.d)):!inArh(x.d));
+  if(sec=="zadaci"){
+   const t0=new Date();const w0=iso(plus(t0,-((t0.getDay()+6)%7))),w1=iso(plus(dt(w0),6));
+   const zk=r=>String(r.loadno||r.garnter||r.ref||r.id).trim().toUpperCase();
+   const otv=new Set(all.filter(x=>!x.r.done&&!x.r.otkazan).map(x=>zk(x.r)));
+   const nNed=new Set(all.filter(x=>otv.has(zk(x.r))||(x.d>=w0&&x.d<=w1)).map(x=>zk(x.r))).size;
+   if(sveNed)all=all.filter(x=>otv.has(zk(x.r))||(x.d>=w0&&x.d<=w1));else all=all.filter(x=>otv.has(zk(x.r)));
+   ctx=`<div class="ctx"><span>${sveNed?`Ova nedelja <b>${weekNo(dt(w0))}</b> · ${dS(w0)} – ${dS(w1)}`:`<b>Tekući zadatak</b>`}</span><span class="sp"></span><button data-act="sveNed" style="font-size:18px;font-weight:700">${sveNed?"← Samo tekući":`📅 Ove nedelje (${nNed})`}</button><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`;
+   if(!all.length&&!sveNed){L.innerHTML=ctx+`<div class="items metal"><div class="empty" style="font-size:20px">Trenutno nema otvorenog zadatka. Sve iz ove nedelje je pod „📅 Ove nedelje“, a novi zadatak ide preko zelenog dugmeta 📷.</div></div>`;if(cur)openDetail(cur,false);return}
+  }else ctx=`<div class="ctx"><span>Tekući upisi (bez arhiviranih)</span><span class="sp"></span><button data-act="arhiviraj">🗄 Arhiviraj</button></div>`}
  else{
   if(arch.range){const[ra,rb]=arch.range;all=all.filter(x=>x.d>=ra&&x.d<=rb);ctx=`<div class="ctx"><span>Period <b>${dS(ra)} – ${dS(rb)}</b></span><span class="sp"></span><button data-act="archhome">← Arhiva</button></div>`}
   else{
@@ -652,6 +661,7 @@ document.addEventListener("click",e=>{
    if(x=="cancelok")edPatch(ED.r,{otkazan:!ED.r.otkazan,razlog_izmene:raz},ED.r.otkazan?"Zadatak je vraćen među aktivne.":"Zadatak je otkazan.");
    else edPatch(ED.r,{obrisano:true,razlog_izmene:raz},"Upis je sklonjen iz prikaza. Ostaje u istoriji i može da se vrati.")}
   if(x=="arhiviraj"){arhiviraj();return}
+  if(x=="sveNed"){sveNed=!sveNed;cur=null;closeDetail();render();return}
   if(x=="primSend"){const t=gv("pr_t");if(!t){alert("Upiši primedbu.");return}sb.from("primedbe").insert({tekst:t,gde:SEC[sec]?SEC[sec].label:""}).then(({error})=>{if(error)alert("Nije poslato: "+error.message);else showPop("💬 Primedba",`<p class="cok">✔ Hvala! Primedba je poslata.</p>`,false)});return}
   if(x=="nalogNext"){nalogReview();return}
   if(x=="nalogPdf"){nalogPdf();return}

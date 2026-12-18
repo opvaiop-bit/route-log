@@ -162,7 +162,14 @@ window.nalogPdf=async function(){const N=NL;if(!N)return;const box=document.getE
   PDFB=await doc.save();
   const fn=`Putni nalog ${ds(N._od).replace(/\./g,"-")} do ${ds(N._do).replace(/\./g,"-")}.pdf`;
   const url=URL.createObjectURL(new Blob([PDFB],{type:"application/pdf"}));
-  box.innerHTML=`<p class="cok">✔ Nalog je spreman.</p><a class="cbtn" style="display:block;text-align:center;text-decoration:none" href="${url}" download="${esc(fn)}">⬇ Preuzmi PDF</a><div id="n_prev"></div>`;
+  let arhMsg="";
+  try{if(!ARH.some(a=>a.od_datum<=N._od&&a.do_datum>=N._do)){
+    const{error}=await sb.from("arhive").insert({od_datum:N._od,do_datum:N._do,opis:"Putni nalog "+ds(N._od)+" – "+ds(N._do)});
+    if(error)throw error;const ar=await sb.from("arhive").select("*").order("od_datum",{ascending:false});ARH=ar.data||[];
+    arhMsg=`<p class="chint">🗄 Period ${ds(N._od)} – ${ds(N._do)} je prebačen u arhivu. Nezavršen zadatak ostaje na početnoj strani.</p>`;
+    try{cur=null;closeDetail();render()}catch(e){}}
+  }catch(e){arhMsg=`<p class="cerr">Nalog je gotov, ali period nije prebačen u arhivu: ${esc(e.message||String(e))}</p>`}
+  box.innerHTML=`<p class="cok">✔ Nalog je spreman.</p>${arhMsg}<a class="cbtn" style="display:block;text-align:center;text-decoration:none" href="${url}" download="${esc(fn)}">⬇ Preuzmi PDF</a><div id="n_prev"></div>`;
   await loadS(LIB+"pdf.min.js");pdfjsLib.GlobalWorkerOptions.workerSrc=LIB+"pdf.worker.min.js";
   const pdf=await pdfjsLib.getDocument({data:PDFB.slice()}).promise;const pv=document.getElementById("n_prev");
   for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n);const vp=pg.getViewport({scale:1.8});const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;c.style.cssText="width:100%;border:1px solid #888;margin:8px 0;background:#fff";pv.appendChild(c);await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise}
