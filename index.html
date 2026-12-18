@@ -658,8 +658,8 @@ async function edPatch(r,body,msg){
   await load()}
  catch(e){popStack=[];showPop("Greška",`<p class="cerr">Nije sačuvano: ${esc(e.message)}</p>`)}}
 function razForm(kind){const r=find(cur);if(!r)return;ED={id:cur,r};
- const T={cancel:[r.otkazan?"Vraćanje zadatka":"Otkazivanje zadatka",r.otkazan?"Zadatak se vraća među aktivne.":"Zadatak ostaje u bazi i u putnom nalogu kao trag, samo je označen kao otkazan.",r.otkazan?"↩ Vrati":"🚫 Otkaži"],
-  del:["Brisanje upisa","Upis nestaje iz prikaza, ali ostaje sačuvan u istoriji i može da se vrati. Briši samo pravu grešku: dupli ili pogrešan upis.","🗑 Da, obriši"]}[kind];
+ const T={cancel:[r.otkazan?"Vraćanje zadatka":"Otkazivanje zadatka",r.otkazan?"<b style=\"font-size:26px\">Da li si siguran da želiš da vratiš ovaj zadatak?</b><br>Vraća se među aktivne.":"<b style=\"font-size:26px\">Da li si siguran da želiš da otkažeš ovaj zadatak?</b><br>Ostaje u bazi i u putnom nalogu kao trag, samo je označen kao otkazan.",r.otkazan?"↩ Da, vrati":"🚫 Da, otkaži"],
+  del:["Brisanje upisa","<b style=\"font-size:26px\">Da li si siguran da želiš da obrišeš ovaj upis?</b><br>Upis nestaje iz prikaza, ali ostaje sačuvan u istoriji i može da se vrati. Briši samo pravu grešku: dupli ili pogrešan upis.","🗑 Da, obriši"]}[kind];
  popStack=[];showPop(T[0],`<p class="chint">${T[1]}</p><div class="cform"><label class="cf w"><span>Razlog (obavezno)</span><input id="ed_raz"></label></div><div class="crow"><button class="cbtn${kind=="del"?" danger":""}" data-act="${kind}ok">${T[2]}</button><button class="cbtn sec" data-act="pclose">Odustani</button></div>`)}
 async function hist(){const r=find(cur);if(!r)return;popStack=[];showPop("Istorija",`<div class="loading">Učitavam…</div>`);
  const{data:rows,error}=await sb.from("izmene").select("kad,akcija,razlog,staro,novo").eq("tabela",r._t).eq("red_id",String(r.id)).order("kad",{ascending:false}).limit(50);
