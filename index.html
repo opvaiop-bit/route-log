@@ -397,16 +397,24 @@ const DRIVE_START=/polazak|nastavak vožnje|zamena vozača/i, DRIVE_STOP=/^pauza
 function imeVoz(id){if(!id)return ME.ime||"Ja";const c=POS.find(x=>x.id==id);return c?c.ime:"?"}
 function voziSad(){return voziDan(iso(new Date()))}
 function voziDan(td){
- const t=new Date(),now=td==iso(t)?t.getHours()*60+t.getMinutes():(td<iso(t)?1440:0),m=s=>{const[a,b]=String(s||"0:0").split(":");return(+a)*60+(+b||0)};
- const rows=(DB.kilometraza||[]).filter(r=>toISO(r.date)==td).sort((a,b)=>m(a.time)-m(b.time));
- const tot={};let drv=false,st=0,who=null;
- for(const r of rows){const tp=String(r.tip||""),tm=m(r.time);
-  if(DRIVE_START.test(tp)){if(drv)tot[who||""]=(tot[who||""]||0)+tm-st;drv=true;st=tm;who=r.za_volanom}
-  else if(drv&&PAUSE_MIN.test(tp)){st+=+tp.match(PAUSE_MIN)[1]}
-  else if(DRIVE_STOP.test(tp)&&drv){tot[who||""]=(tot[who||""]||0)+tm-st;drv=false}}
- const kom=drv?Math.max(0,now-st):0;if(drv)tot[who||""]=(tot[who||""]||0)+kom;
+ const t=new Date(),today=iso(t),m=s=>{const[a,b]=String(s||"0:0").split(":");return(+a)*60+(+b||0)};
+ const d0=iso(plus(dt(td),-1)),d2=iso(plus(dt(td),1)),off={[d0]:0,[td]:1440,[d2]:2880};
+ const rows=(DB.kilometraza||[]).map(r=>({r,d:toISO(r.date)})).filter(x=>x.d in off).map(x=>({tp:String(x.r.tip||""),T:off[x.d]+m(x.r.time),who:x.r.za_volanom})).sort((a,b)=>a.T-b.T);
+ const segs=[];let drv=false,st=0,who=null,ps=null;const PZ=45;
+ for(const e of rows){const tp=e.tp,T=e.T;
+  if(DRIVE_START.test(tp)){if(drv&&ps===null)segs.push([st,T,who]);drv=true;st=T;ps=null;who=e.who}
+  else if(!drv)continue;
+  else if(PAUSE_MIN.test(tp)){if(ps===null){segs.push([st,T,who]);st=T+(+tp.match(PAUSE_MIN)[1])}}
+  else if(DRIVE_STOP.test(tp)){
+   if(/^pauza\b/i.test(tp)){if(ps===null){segs.push([st,T,who]);ps=T}}
+   else{const a=ps===null?st:Math.min(ps+PZ,T);segs.push([a,T,who]);drv=false;ps=null}}
+  else if(ps!==null&&T>ps){st=Math.min(ps+PZ,T);ps=null}}
+ const nowA=td==today?1440+t.getHours()*60+t.getMinutes():(td<today?(d2<=today?(d2==today?2880+t.getHours()*60+t.getMinutes():4320):4320):0);
+ let kom=0;
+ if(drv){const a=ps===null?st:null;if(a!==null&&(td==today||d2==today)){segs.push([a,nowA,who]);if(td==today)kom=Math.max(0,nowA-a)}}
+ const tot={};for(const[a,b,w]of segs){const x=Math.max(a,1440),y=Math.min(b,2880);if(y>x)tot[w||""]=(tot[w||""]||0)+y-x}
  const ids=["",...POS.map(c=>String(c.id))],i=Math.max(0,ids.indexOf(String(who||"")));
- return{tot,drv,who,kom,next:drv?ids[(i+1)%ids.length]:String(who||"")}}
+ return{tot,drv:drv&&td==today,who,kom,next:drv?ids[(i+1)%ids.length]:String(who||"")}}
 const hm=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
 function posPop(){popStack=[];const v=voziSad();
  let h=`<div class="help"><p>Dvojna posada: jedan nalog, isti kamion, tura, zadaci, odmori i pauze. Odvojena je samo vožnja – svaki vozač najviše 9 h u 21 h radnog vremena, najviše 4,5 h u komadu.</p>`;
@@ -585,7 +593,7 @@ function vozInfo(z,who){
  if(dani.length>1||!dani.length||dani[0][0]!=today){h+=`<h4>Po danima u ovom zadatku</h4>`+dani.map(([d,n])=>`<div class="prow"><span class="tm">${dS(d)}</span><span class="pl">${hm(n)} h${d==today?" · danas":""}</span></div>`).join("")+`<p style="font-size:22px">Ukupno u zadatku: <b>${hm(uk)} h</b></p>`}
  const t0=new Date(),w0=plus(t0,-((t0.getDay()+6)%7)),DN=["Pon","Uto","Sre","Čet","Pet","Sub","Ned"];let wk=0;
  h+=`<h4>Ova nedelja, ponedeljak – nedelja</h4>`+DN.map((n,i)=>{const x=iso(plus(w0,i));if(x>today)return `<div class="prow" style="opacity:.45"><span class="tm">${n} ${dS(x)}</span><span class="pl">—</span></div>`;const v=voziDan(x).tot[k]||0;wk+=v;return `<div class="prow"><span class="tm">${n} ${dS(x)}</span><span class="pl">${hm(v)} h${x==today?" · danas":""}</span></div>`}).join("")+`<p style="font-size:24px">Ukupno ove nedelje: <b style="color:var(--g)">${hm(wk)} h</b></p>`;
- h+=`<p class="chint">Računa se iz upisa polaska, pauza i dolazaka.</p></div>`;
+ h+=`<p class="chint">Računa se iz upisa polaska, pauza i dolazaka. Pauza bez upisanog trajanja i bez kraja računa se kao 45 minuta.</p></div>`;
  popStack=[];showPop("👤 "+imeVoz(who),h)}
 function zadDetail(r){
  const E=eventsFor(r),tot=EVORD.reduce((n,k)=>n+(E[k]||[]).length,0);
