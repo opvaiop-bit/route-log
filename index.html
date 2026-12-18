@@ -202,6 +202,12 @@ nav.menu button.on{background:linear-gradient(180deg,var(--a1),var(--a2));color:
 .alink{background:none;border:0;color:var(--g2);font-size:19px;text-decoration:underline;padding:8px 0}
 
 @media (max-width:759px){.hrow{flex-wrap:wrap;gap:6px;padding:8px 10px}.hrow h1{flex:1 0 100%}.hrow .out,.hrow .arch{padding:7px 9px}}
+.vbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:clamp(15px,2vh,19px)}
+.vbar .sp{flex:1}
+.vb{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:5px 10px;font-weight:700;letter-spacing:.03em;color:var(--text)}
+.vb.bez{color:var(--text2);font-weight:600;font-style:italic}
+.vb.vz{color:var(--g2);font-weight:600}
+.vb.vz:hover{border-color:var(--g)}
 /* ===== TEME (Izgled) ===== */
 html[data-tema="tahograf"]{--bg:#0d0b07;--bg2:#15110a;--card:#1d1810;--card2:#262016;--border:#4a3f2b;
  --g:#ffb000;--g2:#ffd27a;--gd:#a86f00;--red:#e0412b;--red2:#ff6a4d;--text:#f4e9cf;--text2:#ad9c7d;
@@ -389,8 +395,9 @@ const HELP=`<div class="help">
 /* ---- dvojna posada ---- */
 const DRIVE_START=/polazak|nastavak vožnje|zamena vozača/i, DRIVE_STOP=/^pauza\b(?!.*\d+\s*min)|dolazak|kraj radnog|početak utovara|početak istovara|utovar u toku|istovar u toku|odmor/i, PAUSE_MIN=/pauza\s*(\d+)\s*min/i;
 function imeVoz(id){if(!id)return ME.ime||"Ja";const c=POS.find(x=>x.id==id);return c?c.ime:"?"}
-function voziSad(){
- const t=new Date(),td=iso(t),now=t.getHours()*60+t.getMinutes(),m=s=>{const[a,b]=String(s||"0:0").split(":");return(+a)*60+(+b||0)};
+function voziSad(){return voziDan(iso(new Date()))}
+function voziDan(td){
+ const t=new Date(),now=td==iso(t)?t.getHours()*60+t.getMinutes():(td<iso(t)?1440:0),m=s=>{const[a,b]=String(s||"0:0").split(":");return(+a)*60+(+b||0)};
  const rows=(DB.kilometraza||[]).filter(r=>toISO(r.date)==td).sort((a,b)=>m(a.time)-m(b.time));
  const tot={};let drv=false,st=0,who=null;
  for(const r of rows){const tp=String(r.tip||""),tm=m(r.time);
@@ -427,6 +434,7 @@ function temaSet(t){const h=document.documentElement;if(t=="doom")delete h.datas
 function temaPop(){const c=document.documentElement.dataset.tema||"doom";popStack=[];
  showPop("🎨 Izgled",`<p class="chint">Izaberi kako aplikacija izgleda. Izbor se pamti na ovom telefonu.</p><div class="tema-g">${TEME.map(t=>`<button class="tema-b${t[0]==c?" on":""}" data-tema-set="${t[0]}" style="background:${t[3][0]};color:${t[3][1]}"><span>${t[1]}</span><small>${t[2]}</small><span class="sw">${t[3].map(x=>`<i style="background:${x}"></i>`).join("")}</span></button>`).join("")}</div>`)}
 document.getElementById("temaBtn").onclick=temaPop;
+document.addEventListener("click",e=>{const v=e.target.closest("[data-voz]");if(v){const z=find(cur);if(z)vozInfo(z,v.dataset.voz||null);return}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-tema-set]");if(!b)return;temaSet(b.dataset.temaSet);temaPop()});
 try{if(localStorage.getItem("rl_tema"))temaSet(localStorage.getItem("rl_tema"))}catch(e){}
 document.getElementById("outBtn").onclick=()=>authAct("logout");
@@ -550,10 +558,33 @@ function pickWeek(a,b){
   ws.reverse().map(m=>`<button class="wk" data-week="${iso(m)}"><span><span class="n">Nedelja ${weekNo(m)}</span> · ${dS(iso(m))} – ${dS(iso(plus(m,6)))}</span><small>${cnt(m)} · ${SEC[sec].label.toLowerCase()}</small></button>`).join("")+`</div>`}
 function find(id){const[t,i]=id.split("|");return (DB[t]||[]).find(r=>String(r.id)==i)}
 function secOfTable(t){return t=="kilometraza"?KM:SEC[ORDER.find(k=>SEC[k].tables.includes(t))]}
-function kvHtml(s,r){return s.detail.filter(([,k])=>r[k]!==null&&r[k]!==undefined&&r[k]!=="").map(([l,k,ty])=>{let v=r[k],h;
-   if(ty=="d")h=dS(v);else if(ty=="b")h=v?"Završen":"U toku";else if(ty=="c")h=`<a href="https://maps.google.com/?q=${encodeURIComponent(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;else h=esc(v);
+function kvHtml(s,r){return s.detail.filter(([,k])=>k=="tp"||(r[k]!==null&&r[k]!==undefined&&r[k]!=="")).map(([l,k,ty])=>{let v=r[k],h;
+   if(k=="tp")h=esc(prikOf(v));else if(ty=="d")h=dS(v);else if(ty=="b")h=v?"Završen":"U toku";else if(ty=="c")h=`<a href="https://maps.google.com/?q=${encodeURIComponent(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;else h=esc(v);
    return `<div class="kv"><div class="k">${l}</div><div class="v">${h}</div></div>`}).join("")}
 function crd(v){return v?`<a class="crd" href="https://maps.google.com/?q=${encodeURIComponent(v)}" target="_blank" rel="noopener">📍 ${esc(v)}</a> · <a class="crd" href="${"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(String(v).replace(/\s/g,""))}" target="_blank" rel="noopener">🧭 vodi me</a>`:""}
+
+/* ---- vozilo i vozači u zadatku ---- */
+const prazno=v=>!v||/^(ne|nema|no|none|null|-|—|bez.*)$/i.test(String(v).trim());
+function prikOf(v){return prazno(v)?"bez prikolice":String(v).trim()}
+function vozilo(z){
+ const dz=toISO(z.de_date)||toISO(z.pu_date)||iso(new Date());
+ let tk=prazno(z.tk)?"":z.tk;
+ if(!tk){const c=[...(DB.stanje||[]).map(r=>[toISO(r.datum),r.tk]),...(DB.gorivo||[]).map(r=>[toISO(r.date),r.tk]),...(DB.zadaci||[]).map(r=>[toISO(r.pu_date),r.tk])]
+   .filter(x=>x[0]&&x[0]<=dz&&!prazno(x[1])).sort((a,b)=>b[0].localeCompare(a[0]));tk=c.length?c[0][1]:""}
+ let tp=prazno(z.tp)?"":z.tp;
+ if(!tp){const e=(DB.zamena_prikolice||[]).map(r=>({d:toISO(r.datum)+" "+String(r.vreme||""),r})).filter(x=>x.d.slice(0,10)<=dz).sort((a,b)=>b.d.localeCompare(a.d))[0];
+   if(e&&/zaka/i.test(String(e.r.tip||""))&&!/otka/i.test(String(e.r.tip||"")))tp=e.r.reg_broj_prikolice}
+ return{tk:tk||"—",tp:prikOf(tp)}}
+function prezime(ime){const w=String(ime||"").trim().split(/\s+/).filter(x=>!/^[IVX]+$/.test(x));if(!w.length)return "Ja";const ic=w.find(x=>/i[ćc]$/i.test(x));return ic||w[w.length-1]}
+function vozInfo(z,who){
+ const a=toISO(z.pu_date),b=toISO(z.de_date)||a,today=iso(new Date());if(!a)return;
+ let lo=a<b?a:b,hi=a<b?b:a;if(hi>today)hi=today;const k=String(who||"");
+ const dani=[];for(let d=dt(lo);iso(d)<=hi;d=plus(d,1)){const x=iso(d);dani.push([x,voziDan(x).tot[k]||0])}
+ const uk=dani.reduce((n,x)=>n+x[1],0),dan=voziDan(today).tot[k]||0;
+ let h=`<div class="help"><p style="font-size:24px">Danas za volanom: <b style="font-size:30px;color:var(--g)">${hm(dan)} h</b>${dan>540?" ⚠️ preko 9 h":""}</p>`;
+ if(dani.length>1||!dani.length||dani[0][0]!=today){h+=`<h4>Po danima u ovom zadatku</h4>`+dani.map(([d,n])=>`<div class="prow"><span class="tm">${dS(d)}</span><span class="pl">${hm(n)} h${d==today?" · danas":""}</span></div>`).join("")+`<p style="font-size:22px">Ukupno u zadatku: <b>${hm(uk)} h</b></p>`}
+ h+=`<p class="chint">Računa se iz upisa polaska, pauza i dolazaka.</p></div>`;
+ popStack=[];showPop("👤 "+imeVoz(who),h)}
 function zadDetail(r){
  const E=eventsFor(r),tot=EVORD.reduce((n,k)=>n+(E[k]||[]).length,0);
  const per=E._lo?(E._lo==E._hi?dS(E._lo):dS(E._lo)+" – "+dS(E._hi)):"";
@@ -566,6 +597,7 @@ function zadDetail(r){
    <div class="arrow">➜</div>
    <div class="stop de metal"><div class="lab">▼ Istovar</div><div class="city">${esc(placeOf(r.de_addr)||"—")}</div><div class="when">${dS(r.de_date)}${r.de_time?" · "+esc(r.de_time):""}</div><div class="addr">${esc(r.de_addr||"")}</div>${crd(r.de_coord)}</div>
   </div>
+  ${(()=>{const V=vozilo(r);const vz=["",...POS.map(c=>c.id)];return `<div class="vbar"><span class="vb">🚛 ${esc(V.tk)}</span><span class="vb${V.tp=="bez prikolice"?" bez":""}">🔗 ${esc(V.tp)}</span><span class="sp"></span>${vz.map(id=>`<button class="vb vz" data-voz="${esc(String(id||""))}">👤 ${esc(prezime(imeVoz(id)))}</button>`).join("")}</div>`})()}
   <div class="ids">${id("Garnter",r.garnter)}${id("Referentni broj",r.ref)}${id("Broj utovara",r.loadno)}${id("Istovarni broj",r.de_broj)}</div>
   ${note?`<button class="note metal" data-act="note"><span>${note}</span></button>`:""}
   <div class="evh">Šta se desilo · ${per}</div>
