@@ -71,11 +71,11 @@ function buildN(od,doo,ime,ime2){
  // vožnja
  const voz=voznjaPoDanima(od,doo);
  // gorivo
- const gor=(DB.gorivo||[]).filter(r=>inP(r.date));
+ const gor=(DB.gorivo||[]).filter(r=>inP(r.date)).sort((a,b)=>(toISO(a.date)+" "+(a.time||"")).localeCompare(toISO(b.date)+" "+(b.time||"")));
  const mestoG=r=>{const m=String(r.notes||"").match(/^[\s\S]*?\([A-Z]{1,3}\)/);const p=placeOf(m?m[0]:String(r.notes||"").split(/[.,]/)[0]);return p.replace(/\s*\([A-Z]{1,3}\)$/,"")};
  const drz=r=>cc(r.notes)||"";
- const gorivoK=gor.filter(r=>numOf(r.gorivo_k)||numOf(r.adblue)).slice(0,6).map(r=>[ds(r.date),drz(r),mestoG(r),fmtNum(r.km,0),fmtNum(r.gorivo_k,2),fmtNum(r.adblue,2)]);
- const thermo=gor.filter(r=>numOf(r.gorivo_p)).slice(0,5).map(r=>{const h=(String(r.notes||"").match(/(\d[\d.]*)\s*h\b/)||[])[1]||"";return [ds(r.date),drz(r),mestoG(r),r.tp||trailerAt(r.date),h,fmtNum(r.gorivo_p,2)]});
+ const gorivoK=gor.filter(r=>numOf(r.gorivo_k)||numOf(r.adblue)).slice(0,6).map(r=>[ds(r.date),drz(r),mestoG(r),fmtNum(r.km,0),fmtNum(r.gorivo_k,2),fmtNum(r.adblue,2),nacinOf(r)]);
+ const thermo=gor.filter(r=>numOf(r.gorivo_p)).slice(0,5).map(r=>{const h=(String(r.notes||"").match(/(\d[\d.]*)\s*h\b/)||[])[1]||"";return [ds(r.date),drz(r),mestoG(r),r.tp||trailerAt(r.date),h,fmtNum(r.gorivo_p,2),nacinOf(r)]});
  // prikolice: početak / kraj
  const prik=[];const addP=(reg,h,l,end)=>{if(!reg)return;let p=prik.find(x=>x[0]==reg);if(!p){if(prik.length>=3)return;p=[reg,"","","",""];prik.push(p)}if(end){p[3]=h||p[3];p[4]=l||p[4]}else if(!p[1]){p[1]=h||"";p[2]=l||""}};
  if(poc&&poc.tp)addP(poc.tp,fmtNum(poc.agregat_h,0),poc.gorivo_agregat?fmtNum(poc.gorivo_agregat,0):"",false);
@@ -95,6 +95,19 @@ function buildN(od,doo,ime,ime2){
   else if(isArr(tp)){if(L&&same(L,r)&&!L[3])continue;const R=[pl,ds(r.date),r.time,"","",fmtNum(r.km,0)];R._c=crd(r.coord);R._city=city(r.mesto);R._raw=r.mesto;mesta.push(R)}}
  const lastK=[...km].reverse().find(x=>/kraj radnog|odmor/i.test(x.r.tip||"")&&!/polazak/i.test(x.r.tip||""));
  if(lastK&&lastK.t>lastT){const L=mesta[mesta.length-1];if(!L||!same(L,lastK.r)){const R=[tc(placeOf(lastK.r.mesto)||lastK.r.mesto||""),ds(lastK.r.date),lastK.r.time,"","",fmtNum(lastK.r.km,0)];mesta.push(R)}}
+ // procena polaska/dolaska koji nije upisan: iz prvog i poslednjeg upisa oko mesta i razdaljine (70 km/h)
+ const VM=70,dist=(x,y)=>{const k1=numOf(x.r.km),k2=numOf(y.r.km);if(k1!=null&&k2!=null&&k2>=k1&&k2-k1<1500)return k2-k1;
+  const a=crd(x.r.coord),b=crd(y.r.coord);return a&&b?Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(a[0]*Math.PI/180))*1.25:null};
+ const r5=t=>Math.round(t/300000)*300000,put=(R,i,t,ex)=>{const x=new Date(t);R[i]=ds(iso(x));R[i+1]=two(x.getHours())+":"+two(x.getMinutes());if(!ex)(R._pr=R._pr||{})[i]=1},
+  STOP=/kraj radnog|početak (dnevnog|nedeljnog)? ?odmora|^pauza/i,GO=/nastavak vožnje|početak vožnje/i;
+ const at=R=>ts(R[1],R[2]),dp=R=>ts(R[3],R[4]);
+ mesta.forEach((R,i)=>{
+  if(R[2]&&!R[4]&&i<mesta.length-1){const t0=at(R),nx=mesta[i+1],tn=at(nx)??dp(nx);if(t0==null||tn==null)return;
+   const w=km.filter(x=>x.t>=t0&&x.t<=tn),k=w.findIndex(x=>!same(R,x.r));if(k<1)return;
+   const L=w[k-1],F=w[k],d=dist(L,F);if(GO.test(L.r.tip||""))return put(R,3,L.t,1);if(d==null)return;put(R,3,Math.min(F.t,Math.max(L.t,r5(F.t-d/VM*3600000))))}
+  else if(!R[2]&&R[4]&&i>0){const t1=dp(R),pv=mesta[i-1],tp=dp(pv)??at(pv);if(t1==null||tp==null)return;
+   const w=km.filter(x=>x.t>=tp&&x.t<=t1);let k=w.length-1;while(k>=0&&same(R,w[k].r))k--;if(k<0||k==w.length-1)return;
+   const L=w[k],F=w[k+1],d=dist(L,F);if(STOP.test(F.r.tip||""))return put(R,1,F.t,1);if(d==null)return;put(R,1,Math.max(L.t,Math.min(F.t,r5(L.t+d/VM*3600000))))}});
  // troškovi
  const tro=["troskovi_gotovina","troskovi_kredit","troskovi_bez_racuna"].flatMap(t=>DB[t]||[]).filter(r=>!r.obrisano&&inP(r.datum))
   .sort((a,b)=>toISO(a.datum).localeCompare(toISO(b.datum))).slice(0,8)
@@ -121,7 +134,7 @@ window.nalogReview=function(){const od=gv("n_od"),doo=gv("n_do");if(!od||!doo||o
  <h4>Gorivo</h4><ul>${N.gorivoK.map(r=>`<li>${r.map(esc).join(" · ")}</li>`).join("")||"<li>—</li>"}</ul>
  <h4>Agregat</h4><ul>${N.thermo.map(r=>`<li>${r.map(esc).join(" · ")}</li>`).join("")||"<li>—</li>"}</ul>
  <h4>Početno / krajnje</h4><ul><li>Gorivo: ${esc(P.pocGorivo||"—")} → ${esc(P.zavGorivo||"—")}</li><li>Kompjuter: ${esc(P.pocKomp||"—")} → ${esc(P.zavKomp||"—")}</li>${P.prik.map(p=>`<li>${esc(p[0])}: ${esc(p[1]||"—")} h → ${esc(p[3]||"—")} h</li>`).join("")}</ul>
- <h4>Mesta (${P.mesta.length})</h4><ul>${P.mesta.map(r=>`<li>${esc(r[0])} · dol. ${esc(r[1])} ${esc(r[2])} · pol. ${esc(r[3])} ${esc(r[4])} · ${esc(r[5])} km</li>`).join("")||"<li>—</li>"}</ul>
+ <h4>Mesta (${P.mesta.length})</h4>${P.mesta.some(r=>r._pr)?`<p class="chint">≈ znači da vreme nije bilo upisano, pa ga je aplikacija procenila.</p>`:""}<ul>${P.mesta.map(r=>`<li>${esc(r[0])} · dol. ${r._pr&&r._pr[1]?"≈ ":""}${esc(r[1])} ${esc(r[2])} · pol. ${r._pr&&r._pr[3]?"≈ ":""}${esc(r[3])} ${esc(r[4])} · ${esc(r[5])} km</li>`).join("")||"<li>—</li>"}</ul>
  <h4>Troškovi</h4><ul>${P.troskovi.map(r=>`<li>${r.map(esc).join(" · ")}</li>`).join("")||"<li>—</li>"}</ul>
  <button class="cbtn" data-act="nalogPdf">📄 Napravi PDF</button><div id="n_pdf"></div></div>`;
  showPop("📄 Nalog "+ds(od)+" – "+ds(doo),h)};
@@ -146,9 +159,9 @@ window.nalogPdf=async function(){const N=NL;if(!N)return;const box=document.getE
   N.voz.slice(0,13).forEach((x,i)=>{const y=354.1-18.1*i;s1+=x.v1;s2+=x.v2;T(p1,ds(x.d),57.5,y,6.8);const a=hm2(x.v1);T(p1,a[0],107.2,y,7.5,true);T(p1,a[1],139.7,y,7.5,true);
    if(dual){const b=hm2(x.v2);T(p1,b[0],172.2,y,7.5,true);T(p1,b[1],204.7,y,7.5,true)}});
   const yU=354.1-18.1*13,u1=hm2(s1);T(p1,u1[0],107.2,yU,7.5,true);T(p1,u1[1],139.7,yU,7.5,true);if(dual){const u2=hm2(s2);T(p1,u2[0],172.2,yU,7.5,true);T(p1,u2[1],204.7,yU,7.5,true)}
-  const gx=[[242.9,36],[281.4,20],[304.1,110],[418.7,42],[463.2,38],[504.7,40]];
+  const gx=[[242.9,36],[281.4,20],[304.1,110],[418.7,42],[463.2,38],[504.7,25],[534,20]];
   N.gorivoK.forEach((r,i)=>r.forEach((v,j)=>T(p1,v,gx[j][0],341.9-18.1*i,6.3,false,gx[j][1])));
-  const tx=[[242.9,36],[281.4,20],[304.1,95],[403.3,50],[456.6,34],[493.8,40]];
+  const tx=[[242.9,36],[281.4,20],[304.1,95],[403.3,50],[456.6,34],[493.8,29],[529,24]];
   N.thermo.forEach((r,i)=>r.forEach((v,j)=>T(p1,v,tx[j][0],191.2-18.1*i,6.3,false,tx[j][1])));
   T(p1,N.datumDole,64.1,13.7,8,true);
   const P=N.p2;T(p2,P.pocGorivo,160.7,746.1,8,true);T(p2,P.pocKomp,160.7,714.3,8,true);T(p2,P.zavGorivo,430.6,746.1,8,true);T(p2,P.zavKomp,430.6,714.3,8,true);

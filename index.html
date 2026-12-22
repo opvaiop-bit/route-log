@@ -266,9 +266,9 @@ const SEC={
    title:r=>"Zadatak "+(r.idacs||r.garnter||""),
    detail:[["Redni broj","idacs"],["Garnter","garnter"],["Referentni broj","ref"],["Broj utovara","loadno"],["Tegljač","tk"],["Prikolica","tp"],["Utovar – datum","pu_date","d"],["Utovar – vreme","pu_time"],["Utovar – adresa","pu_addr"],["Utovar – koordinate","pu_coord","c"],["Istovarni broj","de_broj"],["Istovar – datum","de_date","d"],["Istovar – vreme","de_time"],["Istovar – adresa","de_addr"],["Istovar – koordinate","de_coord","c"],["Ruta","ruta"],["Napomena","notes"],["Tekst zadatka","tekst"],["Status","done","b"]]},
  gorivo:{label:"Gorivo",icon:"⛽",tables:["gorivo"],date:r=>r.date,time:r=>r.time,
-   place:r=>{const m=String(r.notes||"").match(/^[\s\S]*?\([A-Z]{1,3}\)/);return placeOf(m?m[0]:(r.notes||"").split(".")[0])||"Točenje"},sm:r=>[r.gorivo_k&&r.gorivo_k+" l",r.adblue&&"AdBlue "+r.adblue,r.gorivo_p&&"agregat "+r.gorivo_p].filter(Boolean).join(" · "),
+   place:r=>{const m=String(r.notes||"").match(/^[\s\S]*?\([A-Z]{1,3}\)/);return placeOf(m?m[0]:(r.notes||"").split(".")[0])||"Točenje"},sm:r=>[r.gorivo_k&&r.gorivo_k+" l",r.adblue&&"AdBlue "+r.adblue,r.gorivo_p&&"agregat "+r.gorivo_p,r.nacin].filter(Boolean).join(" · "),
    title:()=>"Gorivo",
-   detail:[["Datum","date","d"],["Vreme","time"],["Tegljač","tk"],["Dizel tegljač (l)","gorivo_k"],["AdBlue (l)","adblue"],["Km","km"],["Prikolica","tp"],["Dizel agregat (l)","gorivo_p"],["Napomena","notes"]]},
+   detail:[["Datum","date","d"],["Vreme","time"],["Tegljač","tk"],["Dizel tegljač (l)","gorivo_k"],["AdBlue (l)","adblue"],["Km","km"],["Prikolica","tp"],["Dizel agregat (l)","gorivo_p"],["Način (G, R, AS24, Q8)","nacin"],["Napomena","notes"]]},
  prikolice:{label:"Zamena prikolice",short:"Prikolica",icon:"🔗",tables:["zamena_prikolice"],date:r=>r.datum,time:r=>r.vreme,
    place:r=>placeOf(r.mesto)||"Prikolica",sm:r=>[r.tip,r.reg_broj_prikolice].filter(Boolean).join(" "),
    title:r=>"Prikolica "+(r.reg_broj_prikolice||""),
@@ -464,6 +464,7 @@ async function load(){
  try{
   const res=await Promise.all(tabs.map(t=>sb.from(t).select("*").eq("obrisano",false).limit(5000)));
   tabs.forEach((t,i)=>{if(res[i].error)throw res[i].error;DB[t]=(res[i].data||[]).map(r=>({...r,_t:t}))});
+  (DB.gorivo||[]).forEach(r=>{r.nacin=nacinOf(r)});
   const u=await sb.from("ulazi").select("*").limit(5000);DB.ulazi=u.data||[];
   const ar=await sb.from("arhive").select("*").order("od_datum",{ascending:false});ARH=ar.data||[];
   const cp=await sb.from("clanovi_posade").select("*").eq("aktivan",true).order("id");POS=cp.data||[];
@@ -784,7 +785,7 @@ const PR={
  km:`Ti si pomoćnik vozača kamiona. Na slikama je displej digitalnog tahografa i/ili instrument table kamiona. Pročitaj i vrati SAMO JSON (null ako nema, ne izmišljaj): {"vreme":"HH:MM","datum":"YYYY-MM-DD","km":"stanje kilometraže kao broj (tahograf ima prednost)","dnevna_voznja":"H:MM","radno_vreme":"H:MM","temperatura":"spoljna temp.","potrosnja":"sa jedinicom","prosek":"L/100km","voznja_bez_pauze":"H:MM","produzena_10h":"koliko je kućica pored 10h precrtano, npr. 1/2","produzeno_15h":"koliko je kućica pored 15h precrtano, npr. 2/3","rezim":"vožnja/rad/odmor/raspoloživost","ostalo":"kratko"}
 VAŽNO za ekran „Driving data“ na tabli: red bez oznake ili sa ikonom volana je vožnja od poslednje pauze (voznja_bez_pauze, NIJE dnevna vožnja); red sa oznakom „10h“ ili „9h“ je dnevna_voznja; red sa oznakom „15h“ ili „13h“ je radno_vreme. Pored „10h“ stoje 2 kućice: svaka precrtana je jedan već iskorišćen dan sa 10 h vožnje u toj nedelji (produzena_10h, npr. „1/2“). Pored „15h“ stoje 3 kućice: svaka precrtana je jedan već iskorišćen dan sa 15 h radnog vremena (skraćen odmor) u toj nedelji (produzeno_15h, npr. „2/3“).`,
  zadatak:`Ti si pomoćnik vozača kamiona. Na slikama je zadatak sa tableta i/ili poruka dispečera (poruka ima prednost). Vrati SAMO JSON (null ako nema): {"garnter":"Garnter/Gartner broj","ref":"referentni broj","loadno":"broj utovara","pu_addr":"firma, ulica, poštanski broj, mesto (oznaka države)","pu_date":"YYYY-MM-DD","pu_time":"","pu_coord":"lat,lon","de_addr":"","de_date":"YYYY-MM-DD","de_time":"","de_coord":"lat,lon","de_broj":"istovarni broj","roba":"","temp":"","zamena_paleta":"da/ne","poruka":"ostala uputstva, kratko","tekst":"ceo tekst poruke dispečera i zadatka sa slike, doslovno, na originalnom jeziku, red po red"}`,
- gorivo:`Na slici je račun sa pumpe ili ekran automata za gorivo (u firmi nema računa, samo brojevi na automatu). Vrati SAMO JSON (null ako nema): {"datum":"YYYY-MM-DD","vreme":"HH:MM","dizel_l":"litara dizela za kamion","adblue_l":"litara AdBlue","agregat_l":"litara za rashladni agregat ako je posebno","mesto":"grad i država","iznos":"ukupan iznos broj","valuta":"EUR/HUF/...","km":"kilometraža ako piše"}`,
+ gorivo:`Na slici je račun sa pumpe ili ekran automata za gorivo (u firmi nema računa, samo brojevi na automatu). Vrati SAMO JSON (null ako nema): {"datum":"YYYY-MM-DD","vreme":"HH:MM","dizel_l":"litara dizela za kamion","adblue_l":"litara AdBlue","agregat_l":"litara za rashladni agregat ako je posebno","mesto":"grad i država","iznos":"ukupan iznos broj","valuta":"EUR/HUF/...","km":"kilometraža ako piše","nacin":"G ako je firmina pumpa Gartner (Lambach, Zalaegerszeg i sl.), R ako je OMV ili kartica Routex, AS24 ako je AS24, Q8 ako je Q8, inače null"}`,
  trosak:`Na slici je račun (putarina, parking, autohof, tuš, ostalo). Vrati SAMO JSON (null ako nema): {"naziv":"kratko na srpskom: putarina, parking, autohof, tuš, ostalo","datum":"YYYY-MM-DD","drzava":"oznaka države","iznos":"ukupno, broj","valuta":"EUR/HUF/...","placeno":"gotovina ili kartica","napomena":"kratko"}`,
  prikolica:`Na slici je protokol primopredaje prikolice ili ekran rashladnog agregata. Vrati SAMO JSON (null ako nema): {"tip":"zakačena ili otkačena","reg_broj_prikolice":"","datum":"YYYY-MM-DD","vreme":"HH:MM","radni_sati_agregata":"","kolicina_goriva":"","broj_paleta_na_prikolici":"","broj_paleta_u_paletarniku":"","broj_paleta_sa_robom":"","broj_praznih_paleta":"","broj_adr_sipki":"","napomena":"kratko"}`,
  pocetno:`Na slikama je tabla kamiona, tahograf, ekran kompjutera (potrošnja/ukupno litara), pokazivač goriva i/ili ekran rashladnog agregata. Vrati SAMO JSON (null ako nema, ne izmišljaj): {"datum":"YYYY-MM-DD","vreme":"HH:MM","tk":"registracija tegljača ako se vidi","km":"stanje kilometara","gorivo_rez":"litara u rezervoaru ako piše","kompjuter_l":"ukupno potrošeno litara (total fuel) ako piše","tp":"registracija prikolice","agregat_h":"radni sati agregata","gorivo_agregat":"litara u rezervoaru agregata","napomena":"kratko"}`,
@@ -851,7 +852,7 @@ function gateHints(){const B=document.getElementById("capB");if(!B)return;B.quer
   box.innerHTML=`<b>${l}: ulaz u firmu je poznat</b> (${r.n?"potvrđeno "+r.n+"×, poslednji put ":""}${esc(dS(r.date))}). ${esc(r.coord)}<div class="crow"><button class="cbtn sec" data-cact="usegate" data-k="${k}" data-c="${esc(r.coord)}">📍 Upiši koordinate</button><a class="cbtn sec" style="text-align:center;text-decoration:none" href="${navUrl(r.coord)}" target="_blank" rel="noopener">🧭 Navigacija</a></div>`;
   document.getElementById(k).closest(".cf").after(box)})}
 const XF={
- gorivo:{t:"gorivo",title:"⛽ Gorivo",f:[["date","Datum (dd.mm.gg)","d"],["time","Vreme","t"],["tk","Tegljač (registracija)"],["tp","Prikolica (registracija)"],["gorivo_k","Dizel tegljač (l)"],["adblue","AdBlue (l)"],["gorivo_p","Dizel agregat (l)"],["km","Km"],["notes","Mesto / napomena","p",1]]},
+ gorivo:{t:"gorivo",title:"⛽ Gorivo",f:[["date","Datum (dd.mm.gg)","d"],["time","Vreme","t"],["tk","Tegljač (registracija)"],["tp","Prikolica (registracija)"],["gorivo_k","Dizel tegljač (l)"],["adblue","AdBlue (l)"],["gorivo_p","Dizel agregat (l)"],["km","Km"],["nacin","Način (oznaka za nalog)","n"],["notes","Mesto / napomena","p",1]]},
  prikolica:{t:"zamena_prikolice",title:"🔗 Zamena prikolice",f:[["tip","Zakačena ili otkačena"],["reg_broj_prikolice","Registracija prikolice"],["datum","Datum (dd.mm.gg)","d"],["vreme","Vreme","t"],["mesto","Mesto","p",1],["coord","Koordinate","g"],["garnter_broj","Garnter broj"],["radni_sati_agregata","Radni sati agregata"],["kolicina_goriva","Gorivo agregata"],["broj_paleta_na_prikolici","Palete na prikolici","i"],["broj_paleta_u_paletarniku","Palete u paletarniku","i"],["broj_paleta_sa_robom","Palete sa robom","i"],["broj_praznih_paleta","Prazne palete","i"],["broj_adr_sipki","ADR šipke","i"],["napomena","Napomena","",1]]},
  palete:{t:"zamena_paleta",title:"📦 Zamena paleta",f:[["garnter_broj","Garnter broj"],["datum","Datum (dd.mm.gg)","d"],["vreme","Vreme","t"],["predato","Predato","i"],["primljeno","Primljeno","i"],["napomena","Napomena","",1]]},
  pocetno:{t:"stanje",title:"🏁 Početno stanje",f:[["datum","Datum (dd.mm.gg)","d"],["vreme","Vreme","t"],["tk","Tegljač (registracija)"],["km","Km (tabla/tahograf)"],["gorivo_rez","Gorivo u rezervoaru (l)"],["kompjuter_l","Ukupno litara (kompjuter)"],["tp","Prikolica (registracija)"],["agregat_h","Radni sati agregata"],["gorivo_agregat","Gorivo agregata (l)"],["mesto","Mesto","p",1],["napomena","Napomena","",1]]},
@@ -859,14 +860,19 @@ const XF={
  trosak:{t:null,title:"💶 Trošak",f:[["_pl","Kako je plaćeno","s"],["naziv","Šta je plaćeno (putarina, parking…)"],["datum","Datum (dd.mm.gg)","d"],["drzava","Država"],["svota","Iznos sa valutom"],["tip_kartice","Kartica (ako je firmina)"],["napomena","Napomena","",1]]}
 };
 function capFormX(k,d={}){const X=XF[k];CAP.x=k;
- capShow(`<div class="cform">${X.f.map(([n,l,ty,big])=>ty=="s"?`<label class="cf w"><span>${l}</span><select id="x_${n}"><option value="troskovi_gotovina">Gotovina / moja kartica</option><option value="troskovi_kredit">Firmina kartica (Routex)</option><option value="troskovi_bez_racuna">Bez računa</option></select></label>`:fld("x_"+n,l,0,big)).join("")}</div><div class="crow"><button class="cbtn" data-cact="saveX">💾 Sačuvaj</button><button class="cbtn sec" data-cact="close">Odustani</button></div>`,X.title);
+ capShow(`<div class="cform">${X.f.map(([n,l,ty,big])=>ty=="s"?`<label class="cf w"><span>${l}</span><select id="x_${n}"><option value="troskovi_gotovina">Gotovina / moja kartica</option><option value="troskovi_kredit">Firmina kartica (Routex)</option><option value="troskovi_bez_racuna">Bez računa</option></select></label>`:ty=="n"?`<label class="cf"><span>${l}</span><select id="x_${n}"><option value="">— sama prepoznaj —</option><option value="G">G – Gartner (Lambach, Zalaegerszeg…)</option><option value="R">R – OMV / Routex</option><option value="AS24">AS24</option><option value="Q8">Q8</option></select></label>`:fld("x_"+n,l,0,big)).join("")}</div><div class="crow"><button class="cbtn" data-cact="saveX">💾 Sačuvaj</button><button class="cbtn sec" data-cact="close">Odustani</button></div>`,X.title);
  if(X.t=="stanje"){const lg=[...(DB.stanje||[]),...(DB.gorivo||[])].sort((a,b)=>(toISO(b.datum||b.date)||"").localeCompare(toISO(a.datum||a.date)||""))[0];setTimeout(()=>{if(lg){const a=document.getElementById("x_tk"),b=document.getElementById("x_tp");if(a&&!a.value)a.value=lg.tk||"";if(b&&!b.value)b.value=lg.tp||""}},0)}
  X.f.forEach(([n,,ty])=>{const el=document.getElementById("x_"+n);if(!el)return;if(ty=="d")el.value=dS(iso(new Date()));if(ty=="t")el.value=nowT();if(ty=="p")el.value=CAP.place||"";if(ty=="g")el.value=CAP.gps?CAP.gps.join(","):""});
  fillX(k,d)}
 const MAPX={gorivo:{date:"datum",time:"vreme",gorivo_k:"dizel_l",adblue:"adblue_l",gorivo_p:"agregat_l"},trosak:{svota:"_iznos"},prikolica:{},palete:{},pocetno:{},krajnje:{}};
+// oznaka načina točenja za nalog: G = Gartner pumpa, R = OMV/Routex, AS24, Q8
+function nacinOf(r){if(r.nacin)return r.nacin;const n=String(r.notes||"").trim();
+ if(/\bAS\s?-?24\b/i.test(n))return"AS24";if(/\bQ8\b/i.test(n))return"Q8";
+ if(/^R\b|routex|rutex|ruteks|\bOMV\b/i.test(n))return"R";if(/^G\b|gartner|lambach|zalaeger/i.test(n))return"G";return""}
 function fillX(k,d){if(!d||!Object.keys(d).length)return;const X=XF[k],M=MAPX[k]||{};
  if(d.iznos!=null)d._iznos=[d.iznos,d.valuta].filter(Boolean).join(" ");
  if(k=="gorivo"&&(d.mesto||d.iznos))d.notes=[d.mesto,d.iznos&&"iznos "+d._iznos].filter(Boolean).join(", ");
+ if(k=="gorivo")d.nacin=nacinOf({notes:[d.nacin,d.mesto].filter(Boolean).join(" ")});
  X.f.forEach(([n,,ty])=>{const el=document.getElementById("x_"+n);if(!el||ty=="s")return;const v=d[M[n]||n];if(v==null||v==="")return;el.value=ty=="d"?dS(v):String(v)});
  if(k=="trosak"&&d.placeno){const s=document.getElementById("x__pl");if(s&&/kartic|routex|card/i.test(d.placeno))s.value="troskovi_kredit"}}
 const numOf=s=>{const m=String(s??"").replace(/\s/g,"").replace(",",".").match(/\d+(\.\d+)?/);return m?parseFloat(m[0]):null};
@@ -882,6 +888,7 @@ async function capSaveX(){const X=XF[CAP.x];let t=X.t;const row={};let bad="";
   row[n]=v===""?null:v});
  if(bad){alert(bad);return}
  if(t!="troskovi_kredit")delete row.tip_kartice;
+ if(t=="gorivo"&&!row.nacin)row.nacin=nacinOf(row)||null;
  if(t.startsWith("zamena")){row.dan=DANI[dt(row.datum).getDay()];if(!row.garnter_broj)row.garnter_broj="";if(!row.vreme)row.vreme=nowT()}
  const dp=dupOf(t,row);
  if(dp&&!confirm("Izgleda da je ovo već upisano:\n\n"+[dS(dp.datum||dp.date),dp.naziv,dp.svota,dp.gorivo_k&&dp.gorivo_k+" l",dp.garnter_broj].filter(Boolean).join(" · ")+"\n\nIpak da sačuvam?"))return;
