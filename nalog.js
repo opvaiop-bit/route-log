@@ -6,7 +6,9 @@ const getB=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u+" → "+r
 const two=n=>String(n).padStart(2,"0");
 const ds=d=>d?dS(d):"";
 const dsY=d=>{const x=toISO(d);if(!x)return"";const[y,m,dd]=x.split("-");return `${dd}.${m}.${y}`};
-const tc=s=>String(s||"").replace(/\b([A-ZÄÖÜČĆŠŽĐ])([A-ZÄÖÜČĆŠŽĐ]{2,})\b/g,(m,a,b)=>a+b.toLowerCase());
+// holandska slova iz poštanskog broja (2676 LL Maasdijk) nisu deo mesta
+const tc=s=>tc0(s).split(" / ").map(x=>x.replace(/^(?!DE |LA |LE |EL |ST )[A-Z]{2} (?=[A-ZČĆŠŽĐ])/,"").replace(/^DE /,"De ")).join(" / ");
+const tc0=s=>String(s||"").replace(/\b([A-ZÄÖÜČĆŠŽĐ])([A-ZÄÖÜČĆŠŽĐ]{2,})\b/g,(m,a,b)=>a+b.toLowerCase());
 const cc=s=>(String(s||"").match(/\(([A-Z]{1,3})\)(?!.*\([A-Z]{1,3}\))/)||[])[1]||"";
 const fmtNum=(v,dec)=>{const n=numOf(v);if(n==null)return v||"";return n.toLocaleString("sr-RS",{minimumFractionDigits:dec,maximumFractionDigits:dec})};
 const minOf=t=>{const m=String(t||"").match(/(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null};
@@ -67,8 +69,10 @@ function buildN(od,doo,ime,ime2){
  const odTxt=first?`${ds(first.r.date)}  ${first.r.time}`:`${ds(od)}  00:01`;
  const tegljac=(poc&&poc.tk)||((DB.gorivo||[]).filter(r=>r.tk).sort((a,b)=>(toISO(b.date)||"").localeCompare(toISO(a.date)||""))[0]||{}).tk||"";
  // zadaci
+ // dodatni utovar/istovar (uz) ide odmah ispod svoje ture
+ const redZ=r=>{const p=r.uz&&(DB.zadaci||[]).find(x=>String(x.id)==String(r.uz))||r;return(toISO(p.pu_date)||"")+"|"+p.id+"|"+(r.uz?"1"+r.id:"0")};
  const zad=(DB.zadaci||[]).filter(r=>!r.otkazan&&!r.obrisano&&(inP(r.pu_date)||inP(r.de_date)||(toISO(r.pu_date)<od&&(!r.done||toISO(r.de_date)>=od))))
-  .sort((a,b)=>(toISO(a.pu_date)||"").localeCompare(toISO(b.pu_date)||"")).slice(0,11)
+  .sort((a,b)=>redZ(a).localeCompare(redZ(b))).slice(0,11)
   .map(r=>{const a=tc(placeOf(r.pu_addr)),b=tc(placeOf(r.de_addr));const ca=cc(r.pu_addr),cb=cc(r.de_addr);
    return [a,ds(r.pu_date),b,ds(r.de_date),trailerAt(r.pu_date),ca&&cb?`${ca} – ${cb}`:""]});
  // vožnja
