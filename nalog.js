@@ -45,6 +45,9 @@ function voznjaPoDanima(od,doo){
   if(rd){v1=rd.v+pp.filter(x=>x.col=="1"&&x.a>=rd.t).reduce((s,x)=>s+x.min,0)+pp.filter(x=>x.col=="1"&&x.a<rd.t&&x.b>rd.t).reduce((s,x)=>s+Math.round(x.min*(x.b-rd.t)/(x.b-x.a)),0)}
   else v1=pp.filter(x=>x.col=="1").reduce((s,x)=>s+x.min,0);
   v2=pp.filter(x=>x.col=="2").reduce((s,x)=>s+x.min,0);
+  // zbir sa table koji je vozač potvrdio na kraju smene, već podeljen u ponoć: [v1 25.12.26 3:05]
+  const vt=[0,0];let ima=false,do_=0;(DB.kilometraza||[]).filter(r=>!r.obrisano).forEach(r=>{for(const m of String(r.notes||"").matchAll(/\[v([12]) (\d\d\.\d\d\.\d\d) (\d+):(\d\d)\]/g))if(toISO(m[2])==k){ima=true;vt[m[1]-1]+=(+m[3])*60+(+m[4]);do_=Math.max(do_,ts(r.date,r.time)||0)}});
+  if(ima){v1=vt[0]+pp.filter(x=>x.col=="1"&&x.a>=do_).reduce((s,x)=>s+x.min,0);v2=vt[1]+pp.filter(x=>x.col=="2"&&x.a>=do_).reduce((s,x)=>s+x.min,0)}
   out.push({d:k,v1,v2})}
  return out}
 
@@ -79,7 +82,7 @@ function buildN(od,doo,ime,ime2){
  // prikolice: početak / kraj
  const prik=[];const addP=(reg,h,l,end)=>{if(!reg)return;let p=prik.find(x=>x[0]==reg);if(!p){if(prik.length>=3)return;p=[reg,"","","",""];prik.push(p)}if(end){p[3]=h||p[3];p[4]=l||p[4]}else if(!p[1]){p[1]=h||"";p[2]=l||""}};
  if(poc&&poc.tp)addP(poc.tp,fmtNum(poc.agregat_h,0),poc.gorivo_agregat?fmtNum(poc.gorivo_agregat,0):"",false);
- (DB.zamena_prikolice||[]).filter(r=>inP(r.datum)).sort((a,b)=>(toISO(a.datum)+(a.vreme||"")).localeCompare(toISO(b.datum)+(b.vreme||""))).forEach(r=>{
+ (DB.zamena_prikolice||[]).filter(r=>inP(r.datum)&&!/očitavanje/i.test(r.tip||"")).sort((a,b)=>(toISO(a.datum)+(a.vreme||"")).localeCompare(toISO(b.datum)+(b.vreme||""))).forEach(r=>{
   const end=/otka/i.test(r.tip||"");addP(r.reg_broj_prikolice,fmtNum(r.radni_sati_agregata,0),r.kolicina_goriva||"",end)});
  if(zav&&zav.tp)addP(zav.tp,fmtNum(zav.agregat_h,0),zav.gorivo_agregat?fmtNum(zav.gorivo_agregat,0):"",true);
  // mesta
