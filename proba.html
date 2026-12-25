@@ -44,6 +44,7 @@ button small,.f small{white-space:pre-line;display:block;font-size:18px;font-wei
 .row{display:flex;gap:10px}
 .row>*{flex:1;min-width:0}
 .row>.d{font-size:23px;padding:12px 6px}
+.row>.isp{flex:0 0 72px;padding:6px 2px;font-size:24px}.isp small{font-size:15px}
 textarea{width:100%;font:inherit;font-size:20px;line-height:1.35;color:var(--tx);background:var(--inp);border:2px solid var(--br);border-radius:12px;padding:10px;box-sizing:border-box}summary{padding:14px 0;font-size:20px;cursor:pointer}
 label.i{display:block;color:var(--g2);font-size:18px}
 input:not([type=file]),select{font:inherit;font-size:34px;font-weight:700;width:100%;padding:10px;background:var(--inp);color:var(--tx);border:2px solid var(--br);border-radius:12px;text-align:center}
@@ -124,7 +125,7 @@ const PROBA=/proba/.test(location.pathname);
 let INS=null;const naIk=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,iOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 addEventListener("beforeinstallprompt",e=>{if(PROBA)return;e.preventDefault();INS=e;if(S&&hi==0)glavni()});addEventListener("appinstalled",()=>{INS=null;if(S&&hi==0)glavni()});
 /* osvežavanje: pošalji što čeka, skini novu verziju mimo stare kopije, pa otvori ponovo */
-const VER="20261225185326";let NOVA=false;
+const VER="20261225190525";let NOVA=false;
 async function osvezi_sve(){ekran("Osvežavam…");try{await Promise.race([posalji(),new Promise(z=>setTimeout(z,5000))]);await Promise.race([Promise.all([location.pathname,"nalog.js"].map(u=>fetch(u,{cache:"reload"}))),new Promise(z=>setTimeout(z,8000))])}catch(e){}location.replace(location.pathname)}
 async function imaNova(){if(NOVA||!navigator.onLine)return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text(),m=t.match(/const VER="(\d+)"/);if(m&&m[1]>VER){NOVA=true;if(S&&hi==0)glavni()}}catch(e){}}
 setInterval(()=>{if(!document.hidden)imaNova()},9e5);setTimeout(imaNova,4000);
@@ -269,7 +270,7 @@ function glavni(){
  if(st=="pauza")S.ps=="vozi"?btn("Nastavi vožnju","g",()=>ko("nastavak"),"kraj pauze"):btn("Kraj pauze","g",()=>go(()=>slikaj("krajpauze")));
  const l=S.evs[S.evs.length-1];el("p",l?"Poslednje: "+l.ime+", "+hm(l.ts)+", "+kmS(l.km):"Još nema upisa","h");
  if(S.zab)el("p","Vreme nije zatvoreno prošli put. Kad otvoriš novo, kreće nov dan.","h");
- if(l&&l.app&&Date.now()-l.ts<864e5)btn("Pogrešio sam, vrati nazad","",()=>{ponisti();glavni()});
+ if(l&&Date.now()-l.ts<864e5){const q=el("div",null,"row");if(l.app)btn("Pogrešio sam, vrati nazad","",()=>{ponisti();glavni()},"",q);const x=stavke().find(y=>y.t=="voznja"&&y.id==l.id);if(x)btn("Ispravi poslednji upis","",()=>go(()=>ispravi(x)),"",q)}
 }
 const IME={otvori:"Početak rada",zatvori:"Kraj rada",polazak:"Polazak",dolazak:"Dolazak",pauza:"Početak pauze",nastavak:"Nastavak vožnje",zamena:"Zamena vozača",krajpauze:"Kraj pauze"};
 function pitaj(){const u=S.tip=="utovar";ekran(u?"Utovareno?":"Istovareno?",S.mesto);
@@ -487,9 +488,10 @@ function ture(z){const m=new Map(),po=new Map(z.map(r=>[String(r.id),r]));z=z.sl
   .sort((a,b)=>b.od.localeCompare(a.od)||String(b.ut[0]&&b.ut[0].v).localeCompare(String(a.ut[0]&&a.ut[0].v)))}
 function nedelja(s){if(!/^\d{4}-\d\d-\d\d/.test(s))return"Bez datuma";const d=new Date(s.slice(0,10)+"T12:00");d.setDate(d.getDate()-(d.getDay()+6)%7);const e=new Date(d);e.setDate(e.getDate()+6);return"Nedelja "+dm(d)+" – "+dm(e)}
 const datumi=t=>[dSr(t.od),dSr(t.dod)].filter(Boolean).join(" – ")||"bez datuma";
+function redT(i,cls,sub){const t=TURE[i],w=el("div",null,"row");btn(t.ime,cls,()=>go(()=>tura(i)),sub,w);btn("✏️","isp",()=>go(()=>dopuni(t)),"Ispravi",w).setAttribute("aria-label","Ispravi turu "+t.ime)}
 function listaTura(){ekran("Ture","","ture");
- const c=TURE.indexOf(trenutna());if(c>=0){el("p","Trenutna","h");btn(TURE[c].ime,"t now",()=>go(()=>tura(c)),datumi(TURE[c]))}
- let w="";TURE.forEach((t,i)=>{if(i==c||t.ot)return;const n=nedelja(t.od);if(n!=w){w=n;el("p",n,"h")}btn(t.ime,"t",()=>go(()=>tura(i)),datumi(t)+(t.done?"":", nije zatvorena"))});
+ const c=TURE.indexOf(trenutna());if(c>=0){el("p","Trenutna","h");redT(c,"t now",datumi(TURE[c]))}
+ let w="";TURE.forEach((t,i)=>{if(i==c||t.ot)return;const n=nedelja(t.od);if(n!=w){w=n;el("p",n,"h")}redT(i,"t",datumi(t)+(t.done?"":", nije zatvorena"))});
  if(TURE.some(t=>t.ot)){el("p","Otkazane","h");TURE.forEach((t,i)=>{if(t.ot)btn(t.ime,"t x",()=>go(()=>tura(i)),datumi(t)+", otkazana")})}
  if(!TURE.length)el("p","U bazi nema tura.")}
 function otkazi(i){const t=TURE[i];ekran("Zašto se otkazuje?",t.ime+"\nTura ostaje zapisana među otkazanim i može da se vrati.","ture");
@@ -548,19 +550,64 @@ function granice(){const k=izBaze().filter(x=>x.t=="voznja"&&/istovar/i.test(x.i
 function pripada(x,t){if(t.ot)return false;const b=brojevi(x.g);if(b.length&&TURE.some(u=>brojevi(u.g).some(n=>b.includes(n))))return brojevi(t.g).some(n=>b.includes(n));
  const k=kljuc(x);return!!t.w1&&k>t.w1&&k<=t.w2}
 const kad=x=>(dSr(x.d)||"bez datuma")+(x.v?" u "+x.v:"");
-function red(l,j,to){const x=l[j];return btn(x.ime,"t"+(x.nd?" y":""),()=>go(()=>stavka(l,j)),kad(x)+(x.kr?"\n"+(x.kr.length>90?x.kr.slice(0,88)+"…":x.kr):""),to)}
+function red(l,j,to){const x=l[j],w=el("div",null,"row",to);btn(x.ime,"t"+(x.nd?" y":""),()=>go(()=>stavka(l,j)),kad(x)+(x.kr?"\n"+(x.kr.length>90?x.kr.slice(0,88)+"…":x.kr):""),w);btn("✏️","isp",()=>go(()=>ispravi(x)),"Ispravi",w).setAttribute("aria-label","Ispravi: "+x.ime);return w}
 function pregled(){ekran("Pregled","Šta je bilo i kad","pregled");const s=stavke();
  ["palete","prikolica","gorivo","trosak","stanje","voznja"].forEach(k=>{const l=s.filter(x=>x.t==k);btn(TIP[k],"d",()=>go(()=>spisak(k)),l.length?"upisa: "+l.length+", poslednji "+dSr(l[0].d):"nema upisa")});
  btn("Sve redom, po datumu","",()=>go(()=>spisak("")));if(PROBA)btn("Samo upisi iz probe","",()=>go(lista))}
-function spisak(k,l,pod,kol){l=l||stavke().filter(x=>!k||x.t==k);kol=kol||40;ekran(k?TIP[k]:"Sve redom",pod||"","");let w="";
+function spisak(k,l,pod,kol){{const sv=stavke();l=l?l.map(x=>sv.find(y=>y.id==x.id&&y.t==x.t)).filter(Boolean):sv.filter(x=>!k||x.t==k)}kol=kol||40;ekran(k?TIP[k]:"Sve redom",pod||"","");let w="";
  if(!l.length)el("p","Nema nijednog upisa.");
  l.slice(0,kol).forEach((x,j)=>{const n=nedelja(x.d);if(n!=w){w=n;el("p",n,"h")}red(l,j)});
  if(l.length>kol)btn("Prikaži starije","d",()=>{const y=scrollY;rep(()=>spisak(k,l,pod,kol+40));scrollTo(0,y)})}
-function stavka(l,j){const x=l[j];if(x.x&&S.raz.some(y=>y.id==x.x.id))return forma(S.raz.find(y=>y.id==x.x.id));
- ekran(x.ime,kad(x));(x.p||[]).forEach(([a,b])=>{el("p",a,"h");el("p",String(b),"v")});
+function stavka(l,j){const x=stavke().find(y=>y.id==l[j].id&&y.t==l[j].t);if(!x)return nazad();
+ ekran(x.ime,kad(x));btn("Ispravi","d",()=>go(()=>ispravi(x)),"promeni ili obriši ovaj upis");
+ if(x.nd)btn("Dopuni","y",()=>go(()=>forma(S.raz.find(y=>y.id==x.id))),"fali: "+fali(x.x).join(", ")+". Može i slikom.");
+ (x.p||[]).forEach(([a,b])=>{el("p",a,"h");el("p",String(b),"v")});
  if(koord(x.c))nav2(x.c,"Pokaži put do ovog mesta");
  const i=TURE.findIndex(t=>pripada(x,t));if(i>=0)btn("Tura: "+TURE[i].ime,"t",()=>go(()=>tura(i)),datumi(TURE[i]));
  const r=el("div",null,"row");if(j<l.length-1)btn("Starije","d",()=>rep(()=>stavka(l,j+1)),"",r);if(j>0)btn("Novije","d",()=>rep(()=>stavka(l,j-1)),"",r)}
+/* ispravka bilo kog upisa: menja se samo ono što je zaista promenjeno, staro ostaje u istoriji */
+const TIPV=["početak radnog vremena","polazak / početak vožnje","dolazak na utovar","početak utovara","kraj utovara / polazak","dolazak na istovar","početak istovara","kraj istovara / polazak","dolazak na parking","pauza","kraj pauze / nastavak vožnje","kraj pauze","zamena vozača za volanom","prelaz granice","kraj radnog vremena / početak dnevnog odmora","kraj radnog vremena / početak nedeljnog odmora"];
+const DV=[["datum","Datum","dat"],["vreme","Vreme","vr"]],NAP=["napomena","Napomena","tx"];
+const POLJA={voznja:[["tip","Šta je bilo",TIPV],["date","Datum","dat"],["time","Vreme","vr"],["km","Kilometri","km"],["mesto","Mesto",""],["notes","Napomena","tx"]],
+ gorivo:[["date","Datum","dat"],["time","Vreme","vr"],["gorivo_k","Dizel (l)","l"],["adblue","AdBlue (l)","l"],["gorivo_p","Za agregat (l)","l"],["km","Kilometri","km"],["tk","Tegljač",""],["tp","Prikolica",""],["nacin","Način plaćanja",[["","Nije upisano"],["G","G, firmina pumpa"],["R","R, Routex"],["AS24","AS24"],["Q8","Q8"]]],["notes","Mesto i napomena","tx"]],
+ prikolica:[["tip","Šta je bilo",["zakačena","otkačena","očitavanje agregata"]],...DV,["reg_broj_prikolice","Registracija",""],["radni_sati_agregata","Radni sati agregata","km"],["kolicina_goriva","Gorivo agregata",""],["broj_paleta_sa_robom","Palete sa robom","n"],["broj_praznih_paleta","Prazne palete","n"],["broj_paleta_na_prikolici","Palete na prikolici","n"],["broj_paleta_u_paletarniku","Palete u paletarniku","n"],["broj_adr_sipki","Šipke","n"],["mesto","Mesto",""],["garnter_broj","Gartner broj",""],NAP],
+ palete:[...DV,["predato","Predao","n"],["primljeno","Primio","n"],["garnter_broj","Gartner broj",""],NAP],
+ trosak:[["datum","Datum","dat"],["naziv","Šta je plaćeno",""],["svota","Iznos i valuta",""],["kako","Kako",Object.entries(KAKO)],["drzava","Država",""],NAP],
+ stanje:[["tip","Šta je",["početno","krajnje"]],...DV,["tk","Tegljač",""],["km","Kilometri","km"],["kompjuter_l","Kompjuter (l)","l"],["gorivo_rez","U rezervoaru (l)","l"],["adblue_l","U AdBlue (l)","l"],["motor_h","Motor, radni sati","km"],["tp","Prikolica",""],["agregat_h","Agregat, radni sati","km"],["gorivo_agregat","Agregat, gorivo",""],["mesto","Mesto",""],NAP]};
+const TBL={voznja:["kilometraza"],gorivo:["gorivo"],prikolica:["zamena_prikolice"],palete:["zamena_paleta"],stanje:["stanje"],trosak:Object.keys(KAKO)};
+const VZ=/ ?\[v([12]) (\d\d\.\d\d\.\d\d) (\d+):(\d\d)\]/g;
+function ispravi(x){let tb,r;for(const t of TBL[x.t])if(r=(DB[t]||[]).find(y=>y.id==x.id)){tb=t;break}if(!r)return nazad();
+ ekran("Ispravi",x.ime+", "+kad(x));const F=POLJA[x.t],sta={};
+ /* vožnja u smeni stoji u napomeni kao [v1 25.12.26 3:05]; ovde je zasebno polje */
+ const vz=x.t=="voznja"?[...String(r.notes||"").matchAll(VZ)].map(m=>({j:+m[1],d:m[2],v:m[3]+":"+m[4]})):[];
+ F.forEach(([n,l,t])=>{let v=n=="kako"?tb:r[n]==null?"":String(r[n]);if(t=="dat")v=datI(v);if(t=="vr")v=vrm(v);if(n=="notes"&&vz.length)v=v.replace(VZ,"").replace(/^Vožnja u smeni:[^.]*\.\s*/,"").trim();
+  if(Array.isArray(t)){const w=el("label",l,"i"),q=el("select",null,"",w);q.id="i_"+n;t.map(o=>Array.isArray(o)?o:[o,o]).forEach(([a,b])=>{el("option",b,"",q).value=a});if(![...q.options].some(o=>o.value==v)){const o=el("option",v||"Nije upisano","",q);o.value=v;q.prepend(o)}q.value=v}
+  else if(t=="tx"){const w=el("label",l,"i s"),i=el("textarea",null,"",w);i.id="i_"+n;i.rows=4;i.value=v}
+  else{const i=polje(l,"i_"+n,v,t=="dat"?"date":t=="vr"?"time":"text","s");if(/^(n|km|l)$/.test(t))i.inputMode="decimal"}
+  sta[n]=$("i_"+n).value;
+  if(n=="km"&&vz.length)vz.forEach((z,i)=>{polje("Vožnja "+z.d+(POS.length||z.j==2?", "+(z.j==2?"drugi vozač":"prvi vozač"):"")+" (sati:minuti)","v_"+i,z.v,"text","s")})});
+ if(x.t=="voznja"&&(POS.length||r.za_volanom!=null)){const w=el("label","Ko je vozio","i"),q=el("select",null,"",w);q.id="i_vol";[["",prvo(ME.ime)||"Prvi vozač"],...POS.map(c=>[String(c.id),c.ime])].forEach(([a,b])=>{el("option",b,"",q).value=a});const v=r.za_volanom==null?"":String(r.za_volanom);if(![...q.options].some(o=>o.value==v))el("option","Drugi vozač","",q).value=v;q.value=v}
+ const er=el("p","","err");er.setAttribute("aria-live","polite");let sig="";$("app").oninput=()=>{sig="";b.firstChild.textContent="Sačuvaj"};
+ const b=btn("Sačuvaj","g",()=>{const w={};
+  for(const[n,l,t]of F){const v=$("i_"+n).value.trim();if(v==sta[n].trim()||n=="kako")continue;
+   if(!v&&(t=="dat"||t=="vr"))return er.textContent=l+" mora da stoji.";
+   if(v&&/^(n|km|l)$/.test(t)&&!brojOk(v,t))return er.textContent=l+": to nije broj.";
+   w[n]=!v?(x.t=="voznja"&&n=="km"||n=="garnter_broj"?"":null):t=="n"?parseInt(v,10):t=="km"?String(kmOd(v)):t=="l"?String(litOd(v)??v):v}
+  const nz=vz.map((z,i)=>$("v_"+i).value.trim());if(nz.some(v=>!/^\d{1,2}:[0-5]\d$/.test(v)))return er.textContent="Vožnja se piše kao 4:35.";
+  if(vz.length&&("notes"in w||nz.some((v,i)=>v!=vz[i].v))){const zb=[1,2].map(j=>[j,vz.reduce((s,z,i)=>z.j==j?s+minOd(nz[i]):s,0)]).filter(([j])=>vz.some(z=>z.j==j));
+   w.notes=["Vožnja u smeni: "+zb.map(([j,m])=>(zb.length>1?(j==1?prvo(ME.ime)||"Prvi vozač":POS[0]&&prvo(POS[0].ime)||"Drugi vozač")+" ":"")+du(m)).join(", ")+".",$("i_notes").value.trim(),...vz.map((z,i)=>"[v"+z.j+" "+z.d+" "+nz[i]+"]")].filter(Boolean).join(" ")}
+  if($("i_vol")){const v=$("i_vol").value;if(v!=(r.za_volanom==null?"":String(r.za_volanom)))w.za_volanom=v?+v:null}
+  const nt=x.t=="trosak"?$("i_kako").value:tb;if(!Object.keys(w).length&&nt==tb)return er.textContent="Ništa nije promenjeno.";
+  const dn=w.datum??w.date,vn=w.vreme??w.time;if(dn&&"dan"in r)w.dan=DANI[new Date(dn+"T12:00").getDay()];
+  {let p="";const ts=tsR(dn??r.datum??r.date,vn??r.vreme??r.time,r.id);
+   if((dn||vn)&&ts>Date.now()+6e5)p="To vreme još nije došlo.";
+   else if(x.t=="voznja"&&(dn||vn||"km"in w)){const k=kmOd("km"in w?w.km:r.km);if(k!=null){const o=DB.kilometraza.filter(y=>y.id!=r.id&&kmOd(y.km)!=null&&!y.obrisano).map(y=>[tsR(y.date,y.time,y.id),kmOd(y.km)]),pr=o.filter(y=>y[0]<ts&&y[0]>ts-3*864e5).sort((a,b)=>b[0]-a[0])[0],sl=o.filter(y=>y[0]>ts&&y[0]<ts+3*864e5).sort((a,b)=>a[0]-b[0])[0];
+    if(pr&&Math.round(k)<Math.floor(pr[1]))p="Kilometri su manji nego u upisu pre ovog ("+kmS(pr[1])+").";else if(sl&&Math.floor(k)>Math.ceil(sl[1]))p="Kilometri su veći nego u upisu posle ovog ("+kmS(sl[1])+")."}}
+   if(p&&p!=sig){sig=p;b.firstChild.textContent="Ipak je tačno";return er.textContent=p+" Ako je ipak tačno, pritisni još jednom."}}
+  if(nt!=tb){const{naziv,datum,drzava,svota,napomena}={...r,...w};pisi("upd",tb,r.id,{obrisano:true,razlog_izmene:"promenjen način plaćanja"});pisi("ins",nt,nId("ta"),{naziv,datum,drzava,svota,napomena})}
+  else pisi("upd",tb,r.id,{...w,razlog_izmene:"ispravljeno u aplikaciji"});
+  nazad()});
+ btn("Obriši ovaj upis","x",()=>{if(confirm("Da obrišem ovaj upis?\n"+x.ime+", "+kad(x))){pisi("upd",tb,r.id,{obrisano:true,razlog_izmene:"obrisano u aplikaciji"});nazad()}})}
 /* boje, posada, pomoć */
 const TEME=[["doom","Zelena","crna sa zelenim",["#0b0f0a","#a6ff7a","#46573f"]],["tahograf","Tahograf","tamna, topla slova",["#0d0b07","#ecdcae","#5c4f36"]],["noc","Noćna","tamnoplava",["#060a13","#9cc2ff","#3a4b70"]],["dan","Dnevna","svetla, za sunce",["#f4f2ec","#1c5c12","#8d8878"]]];
 function boje(){const c=document.documentElement.dataset.tema||"doom";ekran("Boje","Pamti se na ovom telefonu, i za stari Route Log. Polazak, pauza i kraj rada svuda ostaju zeleno, narandžasto i crveno.","-");
@@ -586,7 +633,7 @@ function pomoc(){ekran("Pomoć","","-");const d=el("div",null,"help");
   ["Upiši",["Gorivo, trošak, palete, prikolica, sati agregata i nova tura mogu uvek, i dok voziš i dok spavaš.","Što ne znaš, ostavi prazno. Stoji narandžasto kao nedovršeno dok ne dopuniš.","Kad sedneš u kamion, na primer posle odmora, na početku je „Preuzimam kamion“. Kad ga ostavljaš, „Predajem kamion“. To su prvi i poslednji podaci u nalogu.","Gorivo i AdBlue: izabereš gde je kazaljka i koliko staje pun rezervoar, a litre izračuna sama. Pun rezervoar pamti za svaki kamion."]],
   ["Ture i Pregled",["Ture: trenutna je gore, ostale po nedeljama. U svakoj piše šta je u njoj bilo.","Kad otvoriš turu, dole su „Završi turu“ i „Otkaži turu“.","Zadatak ima dva dela: ono sa tableta i poruku dispečera. Slikaš jedno, pa drugo. Ako si poruku zaboravio, otvoriš turu, pa „Dodaj poruku dispečera“. Tu se menja i sve ostalo u zadatku.","Drugi utovar ili istovar: otvoriš turu, pa „Dodaj utovar“ ili „Dodaj istovar“ i slikaš zadatak. Uzme samo to što dodaješ. Može i kad ti stigne kasnije.","Pregled: sve zamene, gorivo, troškovi i vožnja, po datumu."]],
   ["📄 Putni nalog",["Izabereš period, pregledaš, pa napraviš PDF. Taj period posle toga ide u arhivu."]],["Kad nema interneta",["Radiš normalno. Upis stoji u telefonu, gore piše koliko ih čeka, i ode sam čim se pojavi internet. Samo slika ne može da se pročita bez interneta."]],
-  ["Kad pogrešiš",["„Pogrešio sam, vrati nazad“ na početku briše poslednju radnju.","Upis iz „Upiši“ otvoriš u Pregledu, pa ga ispraviš ili obrišeš."]]].forEach(([n,l])=>{el("h4",n,"",d);const u=el("ul",null,"",d);l.forEach(x=>el("li",x,"",u))});
+  ["Kad pogrešiš",["„Pogrešio sam, vrati nazad“ na početku briše poslednju radnju.","Pored svakog upisa u Pregledu i u turi stoji ✏️ „Ispravi“. Tu se menja sve: datum, vreme, kilometri, mesto, litri, iznos. Može i da se obriše.","Na početku je „Ispravi poslednji upis“."]]].forEach(([n,l])=>{el("h4",n,"",d);const u=el("ul",null,"",d);l.forEach(x=>el("li",x,"",u))});
  qrKod("Za kolegu",["Slika kod kamerom i otvori link.","Ako je nov, prvo „Novi vozač“, svojim mejlom, pa čeka odobrenje.",INST]);
  btn("Otvori stari Route Log","",()=>{location.href="./?stara=1"});
  btn("Odjava","x",async()=>{if(!PROBA&&Q.length){alert("Još nije sve poslato u bazu ("+Q.length+"). Sačekaj internet, pa se odjavi.");return}if(!confirm("Da se odjavim? Odjavljuje i stari Route Log na ovom telefonu."))return;try{localStorage.removeItem("rl_ja");localStorage.removeItem(kl("db"))}catch(e){}await sb.auth.signOut({scope:"local"});location.reload()})}
