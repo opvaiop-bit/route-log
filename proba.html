@@ -24,6 +24,8 @@ button,.f{font:inherit;color:#a6ff7a;background:#161d15;border:2px solid #46573f
 button small,.f small{display:block;font-size:18px;font-weight:400}
 .g{background:#5dff3a;color:#0b2404;border-color:#5dff3a;font-size:36px;font-weight:700;flex:1;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .d{font-size:28px;font-weight:700;min-height:92px;border-color:#5dff3a}
+.z{background:#ffb52e;color:#2b1a00;border-color:#ffb52e}
+.x{border-color:#ff6a4d;color:#ffc2b5}
 .t{text-align:left;color:#e4ecdc}
 .t small{color:#a6ff7a}
 .now{border:3px solid #5dff3a;font-size:26px;font-weight:700}
@@ -103,11 +105,12 @@ function glavni(){
  ekran({odmor:"Na odmoru",stoji:"Vreme otvoreno",vozi:S.two?"Vozi: "+imeV(S.who):"Voziš",pauza:"Pauza"}[st],st=="vozi"?(TURE.find(t=>!t.done)?"Trenutna tura: "+TURE.find(t=>!t.done).ime:""):n);
  if(st!="odmor"){const s=el("p",null,"sum v");s.textContent=(S.two?[0,1].map(j=>imeV(j)+": vožnja "+du(vozio(j))).join("\n"):"Vožnja danas "+du(vozio(0)))+"\nRad od "+hm(S.open)+": "+du((Date.now()-S.open)/6e4)}
  if(st=="odmor")btn("Otvori vreme","g",()=>slikaj("otvori"),"početak rada");
- if(st=="stoji"){btn("Polazak","g",()=>S.tip?pitaj():ko("polazak"),"početak vožnje");btn("Zatvori vreme","d",()=>slikaj("zatvori"),"kraj rada")}
- if(st=="vozi"){btn("Dolazak","g",()=>slikaj("dolazak"),"kraj vožnje");btn("Pauza","d",()=>slikaj("pauza"))}
+ if(st=="stoji"){btn("Polazak","g",()=>S.tip?pitaj():ko("polazak"),"početak vožnje");btn("Pauza","d z",()=>slikaj("pauza"));btn("Zatvori vreme","d x",()=>slikaj("zatvori"),"kraj rada")}
+ if(st=="vozi"){btn("Dolazak","g",()=>slikaj("dolazak"),"kraj vožnje");btn("Pauza","g z",()=>slikaj("pauza"),"stajem, pa vozim dalje")}
  if(st=="pauza")S.ps=="vozi"?btn("Nastavi vožnju","g",()=>ko("nastavak"),"kraj pauze"):btn("Kraj pauze","g",()=>slikaj("krajpauze"));
  const r=el("div",null,"row");btn("Ture","",listaTura,"",r);btn("Nešto drugo","",drugo,"",r);
  const l=S.evs[S.evs.length-1];el("p",l?"Poslednje: "+l.ime+", "+hm(l.ts)+", "+kmS(l.km):"Još ništa nije upisano u probi","h");
+ if(l)btn("Pogrešio sam, vrati nazad","",()=>{ponisti();glavni()});
 }
 const IME={otvori:"Početak rada",zatvori:"Kraj rada",polazak:"Polazak",dolazak:"Dolazak",pauza:"Početak pauze",nastavak:"Nastavak vožnje",krajpauze:"Kraj pauze"};
 function pitaj(){const u=S.tip=="utovar";ekran(u?"Utovareno?":"Istovareno?",S.mesto);
@@ -184,15 +187,15 @@ function dan(e,d,vals){
 
 /* nešto drugo */
 function drugo(){ekran("Nešto drugo");
- if(S.st=="stoji")btn("Pauza","d",()=>slikaj("pauza"));
  btn("Upisi iz probe","",lista);
  btn("Gorivo, troškovi, prikolica, palete","",()=>{location.href="./"},"otvara sadašnji Route Log");
  if(S.st=="odmor"||S.st=="stoji")btn("Dvojna posada: "+(S.two?"da":"ne"),"",()=>{S.two=!S.two;if(!S.two)S.who=0;sacuvaj();drugo()});
  btn("Nazad","d",glavni)}
+function ponisti(){const evs=S.evs,e=evs.pop();if(e){S={...e.pre,evs};sacuvaj()}}
 function lista(){ekran("Upisi iz probe");
  if(!S.evs.length)el("p","Još nema nijednog.");
  S.evs.slice().reverse().forEach(e=>{const w=el("div",null,"sum");el("p",e.ime+(S.two&&/polazak|nastavak/.test(e.k)?" ("+imeV(e.who)+")":""),"",w);el("p",dm(e.ts)+" u "+hm(e.ts)+", "+kmS(e.km)+(e.voznja?"\n"+e.voznja:""),"h v",w)});
- if(S.evs.length)btn("Poništi poslednji upis","d",()=>{const evs=S.evs,e=evs.pop();S={...e.pre,evs};sacuvaj();lista()});
+ if(S.evs.length)btn("Poništi poslednji upis","d",()=>{ponisti();lista()});
  if(S.evs.length)btn("Obriši celu probu","",()=>{if(confirm("Da obrišem sve upise iz probe? Baza se ne dira.")){localStorage.removeItem("rl_proba_"+ME.id);S=null;start()}});
  btn("Nazad","d",glavni)}
 
