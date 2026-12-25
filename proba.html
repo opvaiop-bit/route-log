@@ -114,11 +114,16 @@ let TAB="";
 function nav(t){const n=$("nav");n.hidden=!S;if(!S)return;TAB=t||TAB;n.textContent="";const nd=S.raz.filter(x=>fali(x).length).length;
  [["pocetak","Početak",glavni,"","🏠"],["ture","Ture",listaTura,"","🚛"],["upis","Upiši",drugo,nd?"fali: "+nd:"","✏️"],["pregled","Pregled",pregled,"","🔍"]].forEach(([k,l,fn,m,ik])=>{const b=btn(l,"",()=>k=="pocetak"?kraj():go(fn),m||"",n);const i=document.createElement("i");i.textContent=ik;i.setAttribute("aria-hidden","true");b.prepend(i);if(k==TAB)b.setAttribute("aria-current","page")})}
 function ekran(naslov,pod,tab){tok++;A.textContent="";nav(tab);{const p=el("button","","pr");p.id="tr";p.type="button";p.onclick=()=>{posalji()};traka()}if(S){const t=el("div",null,"top");if(hi>0){const b=btn("‹","ik nz",nazad,"Nazad",t);b.setAttribute("aria-label","Nazad")}
- [["📄","Nalog",()=>go(nalog)],["🎨","Boje",()=>go(boje)],["👥","Posada",()=>go(posada)],["❓","Pomoć",()=>go(pomoc)]].forEach(([i,l,fn])=>btn(i,"ik",fn,l,t))}el("h1",naslov);if(pod)el("p",pod,"h v");if(ERR){el("p",ERR,"err").setAttribute("role","alert");ERR=""}window.scrollTo(0,0)}
+ [["📄","Nalog",()=>go(nalog)],["🎨","Boje",()=>go(boje)],["👥","Posada",()=>go(posada)],["❓","Pomoć",()=>go(pomoc)],...(hi==0?[["🔄","Osveži",osvezi_sve]]:[])].forEach(([i,l,fn])=>btn(i,"ik",fn,l,t));if(NOVA&&hi==0)btn("Ima novija verzija. Dodirni da je uzmeš.","y",osvezi_sve)}el("h1",naslov);if(pod)el("p",pod,"h v");if(ERR){el("p",ERR,"err").setAttribute("role","alert");ERR=""}window.scrollTo(0,0)}
 /* ===== BAZA =====
    Svaki upis prvo ide u red u telefonu, pa u bazu čim ima interneta. Na ekranu je uvek: baza + red.
    Stanje (odmor, vožnja…) se čita iz upisa, pa dva telefona na istom nalogu vide isto. */
 const PROBA=/proba/.test(location.pathname);
+/* osvežavanje: pošalji što čeka, skini novu verziju mimo stare kopije, pa otvori ponovo */
+const VER="20261225154452";let NOVA=false;
+async function osvezi_sve(){ekran("Osvežavam…");try{await Promise.race([posalji(),new Promise(z=>setTimeout(z,5000))]);await Promise.race([Promise.all([location.pathname,"nalog.js"].map(u=>fetch(u,{cache:"reload"}))),new Promise(z=>setTimeout(z,8000))])}catch(e){}location.replace(location.pathname)}
+async function imaNova(){if(NOVA||!navigator.onLine)return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text(),m=t.match(/const VER="(\d+)"/);if(m&&m[1]>VER){NOVA=true;if(S&&hi==0)glavni()}}catch(e){}}
+setInterval(()=>{if(!document.hidden)imaNova()},9e5);setTimeout(imaNova,4000);
 const TB=["zadaci","kilometraza","zamena_prikolice","zamena_paleta","gorivo","troskovi_gotovina","troskovi_kredit","troskovi_bez_racuna","stanje"];
 let Q=[],SALJE=false,SYN=false,ZADNJI=0,BEZ=false;
 const kl=k=>"rl_"+(PROBA?"proba2_":"v_")+k+"_"+ME.id;
@@ -580,7 +585,7 @@ let NP=0;function showPop(t,html){const f=()=>{ekran(t.replace(/^📄 /,""),PROB
 function nalog(){NP=1;try{nalogPop()}finally{NP=0}}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;if(b.dataset.act=="nalogNext")nalogReview();if(b.dataset.act=="nalogPdf")nalogPdf()});
 if(!PROBA&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync();if(!document.hidden&&S&&A.querySelector("h1")&&/^(Voziš|Vozi:|Vreme otvoreno)/.test(A.querySelector("h1").textContent))glavni()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){sync();imaNova()}if(!document.hidden&&S&&A.querySelector("h1")&&/^(Voziš|Vozi:|Vreme otvoreno)/.test(A.querySelector("h1").textContent))glavni()});
 start().catch(e=>{ekran("Greška");el("p",e.message,"err")});
 </script>
 <script src="nalog.js"></script>
