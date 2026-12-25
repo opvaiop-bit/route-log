@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Route Log</title>
+<script>/* ko je jednom ušao u novu, ide pravo u nju; stara je na ./?stara=1, a linkovi iz mejla ostaju ovde */
+try{if(localStorage.getItem("rl_nova")&&!/stara/.test(location.search)&&!/access_token|type=|error/.test(location.hash+location.search)&&!/code=/.test(location.search))location.replace("vozac.html")}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">

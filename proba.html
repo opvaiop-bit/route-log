@@ -228,14 +228,14 @@ async function start(){let ja=null,zap=null;try{zap=JSON.parse(localStorage.getI
  const kes=seti("db");if(kes&&kes.DB){DB=kes.DB;POS=seti("pos")||kes.POS||[];ZADNJI=0;Q.forEach(primeni);osvezi();H=[{f:glavni}];hi=0;history.replaceState({i:0},"");glavni()}
  try{const v=await sb.from("vozaci").select("ime,odobren").eq("id",ME.id).limit(1);if(v.error)throw v.error;
   if(!v.data[0]||!v.data[0].odobren){S=null;ekran("Nalog čeka odobrenje","Kad ga Dragan odobri, otvori aplikaciju ponovo.");btn("Proveri ponovo","d",()=>location.reload());return}
-  ME.ime=v.data[0].ime||"";localStorage.setItem("rl_ja",JSON.stringify({id:ME.id,ime:ME.ime}));if(PROBA&&seti("pos"))POS=seti("pos");await ucitaj();
+  ME.ime=v.data[0].ime||"";if(!PROBA)localStorage.setItem("rl_nova","1");localStorage.setItem("rl_ja",JSON.stringify({id:ME.id,ime:ME.ime}));if(PROBA&&seti("pos"))POS=seti("pos");await ucitaj();
   if(!kes||!kes.DB){H=[{f:glavni}];hi=0;history.replaceState({i:0},"");glavni()}else if(hi==0)glavni();posalji()
  }catch(e){if(S){BEZ=true;traka();return}ekran("Baza se ne učitava");el("p",e.message,"err");btn("Probaj ponovo","d",start)}
 }
 function prijava(){ekran("Prijava","Isti mejl i lozinka kao za Route Log");
  polje("Mejl","am","","email","s").autocomplete="username";polje("Lozinka","ap","","password","s").autocomplete="current-password";
  btn("Uđi","d",async()=>{const{error}=await sb.auth.signInWithPassword({email:$("am").value.trim(),password:$("ap").value});if(error){ERR=/Invalid login/i.test(error.message)?"Pogrešan mejl ili lozinka.":error.message;prijava()}else start()});
- btn("Novi vozač ili zaboravljena lozinka","",()=>{location.href="./"},"to se radi na staroj strani, pa se vratiš ovde")}
+ btn("Novi vozač ili zaboravljena lozinka","",()=>{location.href="./?stara=1"},"to se radi na staroj strani, pa se vratiš ovde")}
 
 /* vožnja se računa iz upisa od otvaranja vremena */
 function deonice(){const o=[];let a=null;for(const e of S.evs){if(e.ts<S.open)continue;
@@ -522,7 +522,7 @@ function pomoc(){ekran("Pomoć","","-");const d=el("div",null,"help");
   ["📄 Putni nalog",["Izabereš period, pregledaš, pa napraviš PDF. Taj period posle toga ide u arhivu."]],["Kad nema interneta",["Radiš normalno. Upis stoji u telefonu, gore piše koliko ih čeka, i ode sam čim se pojavi internet. Samo slika ne može da se pročita bez interneta."]],
   ["Kad pogrešiš",["„Pogrešio sam, vrati nazad“ na početku briše poslednju radnju.","Upis iz „Upiši“ otvoriš u Pregledu, pa ga ispraviš ili obrišeš."]]].forEach(([n,l])=>{el("h4",n,"",d);const u=el("ul",null,"",d);l.forEach(x=>el("li",x,"",u))});
  qrKod("Za kolegu",["Slika kod kamerom i otvori link.","Ako je nov, prvo „Novi vozač“, svojim mejlom, pa čeka odobrenje.",INST]);
- btn("Otvori stari Route Log","",()=>{location.href="./"});
+ btn("Otvori stari Route Log","",()=>{location.href="./?stara=1"});
  btn("Odjava","x",async()=>{if(!PROBA&&Q.length){alert("Još nije sve poslato u bazu ("+Q.length+"). Sačekaj internet, pa se odjavi.");return}if(!confirm("Da se odjavim? Odjavljuje i stari Route Log na ovom telefonu."))return;try{localStorage.removeItem("rl_ja");localStorage.removeItem(kl("db"))}catch(e){}await sb.auth.signOut({scope:"local"});location.reload()})}
 /* delovi iz glavne aplikacije koje traži nalog.js */
 function toISO(v){if(!v)return null;const s=String(v).trim();let m;
