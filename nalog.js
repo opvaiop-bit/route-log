@@ -70,11 +70,16 @@ function buildN(od,doo,ime,ime2){
  const tegljac=(poc&&poc.tk)||((DB.gorivo||[]).filter(r=>r.tk).sort((a,b)=>(toISO(b.date)||"").localeCompare(toISO(a.date)||""))[0]||{}).tk||"";
  // zadaci
  // dodatni utovar/istovar (uz) ide odmah ispod svoje ture
- const redZ=r=>{const p=r.uz&&(DB.zadaci||[]).find(x=>String(x.id)==String(r.uz))||r;return(toISO(p.pu_date)||"")+"|"+p.id+"|"+(r.uz?"1"+r.id:"0")};
- const zad=(DB.zadaci||[]).filter(r=>!r.otkazan&&!r.obrisano&&(inP(r.pu_date)||inP(r.de_date)||(toISO(r.pu_date)<od&&(!r.done||toISO(r.de_date)>=od))))
-  .sort((a,b)=>redZ(a).localeCompare(redZ(b))).slice(0,11)
+ const redZ=r=>{const p=r.uz&&(DB.zadaci||[]).find(x=>String(x.id)==String(r.uz))||r;const u=(p.prekacenje||{}).preuzeo;return((u&&u.d)||toISO(p.pu_date)||"")+"|"+p.id+"|"+(r.uz?"1"+r.id:"0")};
+ // prekačenje: predata tura se završava, a preuzeta počinje na mestu prekačenja
+ const bilo={};const prekR=r=>{const g=r.uz||r.id,k=((r.uz?(DB.zadaci||[]).find(x=>String(x.id)==String(r.uz)):r)||{}).prekacenje;if(!k)return r;let o={...r};
+  if(k.preuzeo&&(r.pu_addr||r.pu_date)){if(r.uz)return null;o.pu_addr=k.preuzeo.m;o.pu_date=k.preuzeo.d;o._tp=k.preuzeo.reg}
+  if(k.predao){if(k.predao.reg)o._tp=k.predao.reg;if((r.de_addr||r.de_date||!r.uz)&&!(k.predao.is||[]).includes(r.de_addr)){if(bilo[g])return null;bilo[g]=1;o.de_addr=k.predao.m;o.de_date=k.predao.d}}
+  return o};
+ const zad=(DB.zadaci||[]).filter(r=>!r.otkazan&&!r.obrisano).sort((a,b)=>redZ(a).localeCompare(redZ(b))).map(prekR).filter(r=>r&&(inP(r.pu_date)||inP(r.de_date)||(toISO(r.pu_date)<od&&(!r.done||toISO(r.de_date)>=od))))
+  .slice(0,11)
   .map(r=>{const a=tc(placeOf(r.pu_addr)),b=tc(placeOf(r.de_addr));const ca=cc(r.pu_addr),cb=cc(r.de_addr);
-   return [a,ds(r.pu_date),b,ds(r.de_date),trailerAt(r.pu_date),ca&&cb?`${ca} – ${cb}`:""]});
+   return [a,ds(r.pu_date),b,ds(r.de_date),r._tp||trailerAt(r.pu_date),ca&&cb?`${ca} – ${cb}`:""]});
  // vožnja
  const voz=voznjaPoDanima(od,doo);
  // gorivo
