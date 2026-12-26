@@ -73,13 +73,13 @@ function buildN(od,doo,ime,ime2){
  const redZ=r=>{const p=r.uz&&(DB.zadaci||[]).find(x=>String(x.id)==String(r.uz))||r;const u=(p.prekacenje||{}).preuzeo;return((u&&u.d)||toISO(p.pu_date)||"")+"|"+p.id+"|"+(r.uz?"1"+r.id:"0")};
  // prekačenje: predata tura se završava, a preuzeta počinje na mestu prekačenja
  const bilo={};const prekR=r=>{const g=r.uz||r.id,k=((r.uz?(DB.zadaci||[]).find(x=>String(x.id)==String(r.uz)):r)||{}).prekacenje;if(!k)return r;let o={...r};
-  if(k.preuzeo&&(r.pu_addr||r.pu_date)){if(r.uz)return null;o.pu_addr=k.preuzeo.m;o.pu_date=k.preuzeo.d;o._tp=k.preuzeo.reg}
-  if(k.predao){if(k.predao.reg)o._tp=k.predao.reg;if((r.de_addr||r.de_date||!r.uz)&&!(k.predao.is||[]).includes(r.de_addr)){if(bilo[g])return null;bilo[g]=1;o.de_addr=k.predao.m;o.de_date=k.predao.d}}
+  if(k.preuzeo&&(r.pu_addr||r.pu_date||!r.uz)){if(r.uz)return null;o._pk=1;o.pu_addr=k.preuzeo.m;o.pu_date=k.preuzeo.d;o._tp=k.preuzeo.reg}
+  if(k.predao){if(k.predao.reg)o._tp=k.predao.reg;if((r.de_addr||r.de_date||!r.uz)&&!(k.predao.is||[]).includes(r.de_addr)){if(bilo[g])return null;bilo[g]=1;o._pk=1;o.de_addr=k.predao.m;o.de_date=k.predao.d}}
   return o};
  const zad=(DB.zadaci||[]).filter(r=>!r.otkazan&&!r.obrisano).sort((a,b)=>redZ(a).localeCompare(redZ(b))).map(prekR).filter(r=>r&&(inP(r.pu_date)||inP(r.de_date)||(toISO(r.pu_date)<od&&(!r.done||toISO(r.de_date)>=od))))
   .slice(0,11)
   .map(r=>{const a=tc(placeOf(r.pu_addr)),b=tc(placeOf(r.de_addr));const ca=cc(r.pu_addr),cb=cc(r.de_addr);
-   return [a,ds(r.pu_date),b,ds(r.de_date),r._tp||trailerAt(r.pu_date),ca&&cb?`${ca} – ${cb}`:""]});
+   return [a,ds(r.pu_date),b,ds(r.de_date),r._tp||trailerAt(r.pu_date),ca&&cb?`${ca} – ${cb}`:"",r._pk?"prekačenje":""]});
  // vožnja
  const voz=voznjaPoDanima(od,doo);
  // gorivo
@@ -139,7 +139,7 @@ window.nalogReview=function(){const od=gv("n_od"),doo=gv("n_do");if(!od||!doo||o
  const warn=[];if(!N._poc)warn.push("Nema početnog stanja – gorivo i kompjuter na početku ostaju prazni.");if(!N._zav)warn.push("Nema krajnjeg stanja u periodu – upiši ga na kraju nedelje (🏁 Krajnje stanje).");
  const sumV=k=>N.voz.reduce((s,x)=>s+x[k],0);
  let h=`<div class="help">${warn.map(w=>`<p class="cerr">${esc(w)}</p>`).join("")}
- <h4>Zadaci (${N.zadaci.length})</h4><ul>${N.zadaci.map(r=>`<li>${esc(r[0])} ${esc(r[1])} → ${esc(r[2])} ${esc(r[3])} · ${esc(r[4])}</li>`).join("")||"<li>—</li>"}</ul>
+ <h4>Zadaci (${N.zadaci.length})</h4><ul>${N.zadaci.map(r=>`<li>${esc(r[0])} ${esc(r[1])} → ${esc(r[2])} ${esc(r[3])} · ${esc(r[4])}${r[6]?" · <b>"+r[6]+"</b>":""}</li>`).join("")||"<li>—</li>"}</ul>
  <h4>Vožnja po danima (h:min)</h4><p class="chint">Podeljeno u ponoć. Možeš da ispraviš pre pravljenja PDF-a.</p>
  <table style="font-size:20px;border-collapse:collapse">${N.voz.map((x,i)=>`<tr><td style="padding:4px 10px">${ds(x.d)}</td><td><input id="v1_${i}" value="${hm2(x.v1).join(":")}" style="width:80px;font-size:20px"></td>${(N.ime2||POS.length)?`<td><input id="v2_${i}" value="${hm2(x.v2).join(":")}" style="width:80px;font-size:20px"></td>`:""}</tr>`).join("")}
  <tr><td style="padding:4px 10px"><b>Ukupno</b></td><td><b>${hm2(sumV("v1")).join(":")}</b></td>${(N.ime2||POS.length)?`<td><b>${hm2(sumV("v2")).join(":")}</b></td>`:""}</tr></table>
@@ -166,7 +166,9 @@ window.nalogPdf=async function(){const N=NL;if(!N)return;const box=document.getE
   T(p1,N.od,283.0,707.2,7);T(p1,N.do,373.3,707.2,7);T(p1,N.tegljac,483.6,693.2,9,true);
   if(N.ime2){T(p1,N.ime2,121.7,690.2,7.5,true,150);T(p1,N.od,283.0,690.2,7);T(p1,N.do,373.3,690.2,7)}
   const zx=[[64.3,138],[206.4,36],[244.9,122],[371.5,44],[419.0,62],[485,80]];
-  N.zadaci.forEach((r,i)=>r.forEach((v,j)=>T(p1,v,zx[j][0],605.2-18.1*i,6.6,false,zx[j][1])));
+  N.zadaci.forEach((r,i)=>{r.slice(0,6).forEach((v,j)=>T(p1,v,zx[j][0],605.2-18.1*i,6.6,false,zx[j][1]));
+   // napomena u praznom polju desno od relacije
+   if(r[6]){T(p1,"preka-",536.7,608.2-18.1*i,5.6,false,18.5);T(p1,"čenje",536.7,601.6-18.1*i,5.6,false,18.5)}});
   let s1=0,s2=0;const dual=!!N.ime2;
   N.voz.slice(0,13).forEach((x,i)=>{const y=354.1-18.1*i;s1+=x.v1;s2+=x.v2;T(p1,ds(x.d),57.5,y,6.8);const a=hm2(x.v1);T(p1,a[0],107.2,y,7.5,true);T(p1,a[1],139.7,y,7.5,true);
    if(dual){const b=hm2(x.v2);T(p1,b[0],172.2,y,7.5,true);T(p1,b[1],204.7,y,7.5,true)}});
