@@ -125,7 +125,7 @@ const PROBA=/proba/.test(location.pathname);
 let INS=null;const naIk=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,iOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 addEventListener("beforeinstallprompt",e=>{if(PROBA)return;e.preventDefault();INS=e;if(S&&hi==0)glavni()});addEventListener("appinstalled",()=>{INS=null;if(S&&hi==0)glavni()});
 /* osvežavanje: pošalji što čeka, skini novu verziju mimo stare kopije, pa otvori ponovo */
-const VER="20261226034128";let NOVA=false;
+const VER="20261227152342";let NOVA=false;
 async function osvezi_sve(){ekran("Osvežavam…");try{await Promise.race([posalji(),new Promise(z=>setTimeout(z,5000))]);await Promise.race([Promise.all([location.pathname,"nalog.js"].map(u=>fetch(u,{cache:"reload"}))),new Promise(z=>setTimeout(z,8000))])}catch(e){}location.replace(location.pathname)}
 async function imaNova(){if(NOVA||!navigator.onLine)return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text(),m=t.match(/const VER="(\d+)"/);if(m&&m[1]>VER){NOVA=true;if(S&&hi==0)glavni()}}catch(e){}}
 setInterval(()=>{if(!document.hidden)imaNova()},9e5);setTimeout(imaNova,4000);
@@ -262,6 +262,7 @@ function poDanima(j,uk,ts){const m={};let z=0;deonice().filter(x=>x[2]==j).forEa
 function glavni(){
  const st=S.st,n=S.mesto||"";
  ekran({odmor:"Na odmoru",stoji:"Vreme otvoreno",vozi:S.two?"Vozi: "+imeV(S.who):"Voziš",pauza:"Pauza"}[st],st=="vozi"?(trenutna()?"Trenutna tura: "+trenutna().ime:""):n,"pocetak");
+ if(S.two&&st!="vozi")btn("✔ Dvojna posada: "+imeV(0)+" i "+imeV(1),"",()=>go(posada),"uključena, na polasku pita ko vozi");
  if(st!="odmor"){const s=el("p",null,"sum v");s.textContent=(S.two?[0,1].map(j=>imeV(j)+": vožnja "+du(vozio(j))).join("\n"):"Vožnja danas "+du(vozio(0)))+"\nRad od "+hm(S.open)+": "+du((Date.now()-S.open)/6e4)}
  if(st=="odmor")btn("Otvori vreme","g",()=>go(()=>slikaj("otvori")),"početak rada");
  if(st=="odmor"){const q=el("div",null,"row");btn("Preuzimam kamion","d",()=>go(()=>nov("pocetno")),"početno stanje",q);btn("Predajem kamion","d x",()=>go(()=>nov("krajnje")),"krajnje stanje",q)}
@@ -665,13 +666,14 @@ const QR='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 39 39" class="seg
 function qrKod(naslov,koraci){el("h1",naslov);const d=el("div",null,"");d.innerHTML=QR;const v=d.firstElementChild;v.setAttribute("role","img");v.setAttribute("aria-label","QR kod za otvaranje aplikacije");v.style.cssText="width:100%;max-width:300px;display:block;margin:0 auto;border-radius:12px";
  const o=el("ol",null,"");o.style.cssText="margin:0;padding-left:28px";koraci.forEach(k=>el("li",k,"",o))}
 const INST="Posle prijave dodirni „Stavi ikonicu na telefon“. Ako toga nema: meni pregledača (tri tačke), pa „Dodaj na početni ekran“. Na iPhone-u prvo ikonica preko dugmeta za deljenje, pa prijava.";
-function posada(){const m=S.st=="odmor"||S.st=="stoji";ekran("Posada",S.two?ME.ime+" i "+POS[0].ime:"Voziš sam","-");
+function posada(){const m=S.st=="odmor"||S.st=="stoji";ekran(S.two?"✔ Dvojna posada je uključena":"Posada",S.two?ME.ime+" i "+POS[0].ime:"Voziš sam","-");
+ if(S.two)el("p","Ne treba ništa više da se uključuje, važi na oba telefona. Kad pritisneš „Polazak“, aplikacija pita ko vozi.","sum v");
  if(S.two&&S.st!="odmor")el("p",[0,1].map(j=>imeV(j)+": vožnja "+du(vozio(j))).join("\n"),"sum v");
  const er=el("p","","err");er.setAttribute("aria-live","polite");
  const gotovo=()=>{pamti("pos",PROBA?POS:null);osvezi();posada()};
  if(m&&!S.two){polje("Ime drugog vozača","dv","","text","s");btn("Uključi dvojnu posadu","d",async()=>{const ime=$("dv").value.trim();if(!ime)return er.textContent="Upiši ime drugog vozača.";
    if(PROBA)POS=[{id:-1,ime}];else{const{data,error}=await sb.from("clanovi_posade").insert({ime}).select("*");if(error)return er.textContent="Nije uključeno, treba internet: "+error.message;POS=data}gotovo()})}
- if(m&&S.two)btn("Vozim sam","d",async()=>{if(!confirm("Da isključim dvojnu posadu? Upisi ostaju."))return;if(!PROBA){const{error}=await sb.from("clanovi_posade").update({aktivan:false}).eq("vozac_id",ME.id).eq("aktivan",true);if(error)return er.textContent="Nije isključeno, treba internet: "+error.message}POS=[];gotovo()});
+ if(m&&S.two)btn("Isključi, vozim sam","x",async()=>{if(!confirm("Da isključim dvojnu posadu? Upisi ostaju."))return;if(!PROBA){const{error}=await sb.from("clanovi_posade").update({aktivan:false}).eq("vozac_id",ME.id).eq("aktivan",true);if(error)return er.textContent="Nije isključeno, treba internet: "+error.message}POS=[];gotovo()});
  if(!m)el("p","Posada se menja kad staneš, ne u vožnji i ne na pauzi.");
  el("p","U dvojnoj posadi su zajednički kamion, tura, rad i odmor. Odvojena je samo vožnja. Na polasku i posle pauze aplikacija pita ko vozi, a dok se vozi ima dugme „Zamena vozača“.");
  qrKod("Drugi telefon",["Drugi telefon slika ovaj kod kamerom i otvori link.","Prijavi se ISTIM mejlom i lozinkom kao na prvom telefonu.",INST]);
