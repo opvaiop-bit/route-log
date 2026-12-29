@@ -399,7 +399,7 @@ const HELP=`<div class="help">
 <li>Na telefonu: u pregledaču izaberi „Dodaj na početni ekran“ i aplikacija se otvara kao ikonica.</li></ul>
 </div>`;
 /* ---- dvojna posada ---- */
-const DRIVE_START=/polazak|nastavak vožnje|zamena vozača/i, DRIVE_STOP=/^pauza\b(?!.*\d+\s*min)|dolazak|kraj radnog|početak utovara|početak istovara|utovar u toku|istovar u toku|odmor/i, PAUSE_MIN=/pauza\s*(\d+)\s*min/i;
+const DRIVE_START=/polazak|nastavak vožnje|zamena vozača|iskrcavanje/i, DRIVE_STOP=/^ukrcavanje|^pauza\b(?!.*\d+\s*min)|dolazak|kraj radnog|početak utovara|početak istovara|utovar u toku|istovar u toku|odmor/i, PAUSE_MIN=/pauza\s*(\d+)\s*min/i;
 function imeVoz(id){if(!id)return ME.ime||"Ja";const c=POS.find(x=>x.id==id);return c?c.ime:"?"}
 function voziSad(){return voziDan(iso(new Date()))}
 function voziDan(td){

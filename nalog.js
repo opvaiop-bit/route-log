@@ -111,7 +111,7 @@ function buildN(od,doo,ime,ime2){
  const VM=70,dist=(x,y)=>{const k1=numOf(x.r.km),k2=numOf(y.r.km);if(k1!=null&&k2!=null&&k2>=k1&&k2-k1<1500)return k2-k1;
   const a=crd(x.r.coord),b=crd(y.r.coord);return a&&b?Math.hypot((a[0]-b[0])*111,(a[1]-b[1])*111*Math.cos(a[0]*Math.PI/180))*1.25:null};
  const r5=t=>Math.round(t/300000)*300000,put=(R,i,t,ex)=>{const x=new Date(t);R[i]=ds(iso(x));R[i+1]=two(x.getHours())+":"+two(x.getMinutes());if(!ex)(R._pr=R._pr||{})[i]=1},
-  STOP=/kraj radnog|početak (dnevnog|nedeljnog)? ?odmora|^pauza/i,GO=/nastavak vožnje|početak vožnje/i;
+  STOP=/kraj radnog|početak (dnevnog|nedeljnog)? ?odmora|^pauza/i,GO=/nastavak vožnje|početak vožnje|^ukrcavanje/i;
  const at=R=>ts(R[1],R[2]),dp=R=>ts(R[3],R[4]);
  mesta.forEach((R,i)=>{
   if(R[2]&&!R[4]&&i<mesta.length-1){const t0=at(R),nx=mesta[i+1],tn=at(nx)??dp(nx);if(t0==null||tn==null)return;
@@ -121,10 +121,13 @@ function buildN(od,doo,ime,ime2){
    const w=km.filter(x=>x.t>=tp&&x.t<=t1);let k=w.length-1;while(k>=0&&same(R,w[k].r))k--;if(k<0||k==w.length-1)return;
    const L=w[k],F=w[k+1],d=dist(L,F);if(STOP.test(F.r.tip||""))return put(R,1,F.t,1);if(d==null)return;put(R,1,Math.max(L.t,Math.min(F.t,r5(L.t+d/VM*3600000))))}});
  // troškovi
- const tro=["troskovi_gotovina","troskovi_kredit","troskovi_bez_racuna"].flatMap(t=>DB[t]||[]).filter(r=>!r.obrisano&&inP(r.datum))
-  .sort((a,b)=>toISO(a.datum).localeCompare(toISO(b.datum))).slice(0,8)
-  .map(r=>{const v=(String(r.svota||"").match(/[A-Z]{3}|€/)||["EUR"])[0].replace("€","EUR");const pl=(String(r.napomena||"").match(/([A-ZÄÖÜa-zäöüčćšžđ][\wäöüčćšžđ .-]+?)(?:[;,]|$)/)||[])[1]||"";
-   return [(r.naziv||"")+(r.drzava?` (${r.drzava})`:""),ds(r.datum),fmtNum(r.svota,2),v]});
+ // putarine zbirno po danu, državi i valuti; svaka vrsta plaćanja u svoju tabelu obrasca
+ const PUT=/putarin|mostarin|tunel|\bmaut|\btoll|peage|péage|pedaggio|diodia/i,vlt=r=>(String(r.svota||"").toUpperCase().match(/[A-Z]{3}/)||["EUR"])[0],
+  izn=v=>{let t=String(v??"").replace(/[^\d.,]/g,"");if(/,\d{1,2}$/.test(t))t=t.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}([.,]\d{3})+$/.test(t))t=t.replace(/[.,]/g,"");else t=t.replace(/,/g,"");const n=parseFloat(t);return isFinite(n)?n:null},
+  skr=t=>{const o=[],g={};(DB[t]||[]).filter(r=>!r.obrisano&&inP(r.datum)).sort((a,b)=>toISO(a.datum).localeCompare(toISO(b.datum))).forEach(r=>{const n=izn(r.svota),q={naziv:r.naziv||"",d:toISO(r.datum),dr:r.drzava||"",kar:r.tip_kartice||"",n,v:vlt(r),br:1};
+   if(PUT.test(q.naziv)&&n!=null){const k=[q.d,q.dr,q.v].join("|");if(g[k]){g[k].n+=n;g[k].br++;return}g[k]=q}o.push(q)});
+   return o.map(q=>({naziv:q.br>1?`Putarine (${q.br})`:q.naziv,d:ds(q.d),dr:q.dr,kar:q.kar,sv:q.n==null?"":q.n.toLocaleString("sr-RS",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:true})+" "+q.v}))};
+ const tro={kredit:skr("troskovi_kredit"),gotovina:skr("troskovi_gotovina"),bez:skr("troskovi_bez_racuna")};
  const doTxt=`${ds(doo)}  23:59`;
  return{godina:od.slice(0,4),ime,ime2,od:odTxt,do:doTxt,tegljac,zadaci:zad,voz,gorivoK,thermo,datumDole:dsY(doo),
   p2:{pocGorivo:poc&&poc.gorivo_rez?fmtNum(poc.gorivo_rez,0)+" L":"",pocKomp:poc&&poc.kompjuter_l?fmtNum(poc.kompjuter_l,0)+" L":"",
@@ -137,6 +140,7 @@ window.nalogReview=function(){const od=gv("n_od"),doo=gv("n_do");if(!od||!doo||o
  const ime=gv("n_ime"),ime2=gv("n_ime2");try{localStorage.setItem("rl_ime_nalog",ime)}catch(e){}
  NL=buildN(od,doo,ime,ime2);const N=NL,P=N.p2;
  const warn=[];if(!N._poc)warn.push("Nema početnog stanja – gorivo i kompjuter na početku ostaju prazni.");if(!N._zav)warn.push("Nema krajnjeg stanja u periodu – upiši ga na kraju nedelje (🏁 Krajnje stanje).");
+ [["kredit",9,"na kredit"],["gotovina",11,"u gotovini"],["bez",3,"bez računa"]].forEach(([k,n,l])=>{if(P.troskovi[k].length>n)warn.push(`Troškova ${l} ima ${P.troskovi[k].length}, a na obrazac staje ${n}. Ostali se ne vide u PDF-u: ${P.troskovi[k].slice(n).map(r=>r.naziv+" "+r.sv).join(", ")}.`)});
  const sumV=k=>N.voz.reduce((s,x)=>s+x[k],0);
  let h=`<div class="help">${warn.map(w=>`<p class="cerr">${esc(w)}</p>`).join("")}
  <h4>Zadaci (${N.zadaci.length})</h4><ul>${N.zadaci.map(r=>`<li>${esc(r[0])} ${esc(r[1])} → ${esc(r[2])} ${esc(r[3])} · ${esc(r[4])}${r[6]?" · <b>"+r[6]+"</b>":""}</li>`).join("")||"<li>—</li>"}</ul>
@@ -147,7 +151,7 @@ window.nalogReview=function(){const od=gv("n_od"),doo=gv("n_do");if(!od||!doo||o
  <h4>Agregat</h4><ul>${N.thermo.map(r=>`<li>${r.map(esc).join(" · ")}</li>`).join("")||"<li>—</li>"}</ul>
  <h4>Početno / krajnje</h4><ul><li>Gorivo: ${esc(P.pocGorivo||"—")} → ${esc(P.zavGorivo||"—")}</li><li>Kompjuter: ${esc(P.pocKomp||"—")} → ${esc(P.zavKomp||"—")}</li>${P.prik.map(p=>`<li>${esc(p[0])}: ${esc(p[1]||"—")} h → ${esc(p[3]||"—")} h</li>`).join("")}</ul>
  <h4>Mesta (${P.mesta.length})</h4>${P.mesta.some(r=>r._pr)?`<p class="chint">≈ znači da vreme nije bilo upisano, pa ga je aplikacija procenila.</p>`:""}<ul>${P.mesta.map(r=>`<li>${esc(r[0])} · dol. ${r._pr&&r._pr[1]?"≈ ":""}${esc(r[1])} ${esc(r[2])} · pol. ${r._pr&&r._pr[3]?"≈ ":""}${esc(r[3])} ${esc(r[4])} · ${esc(r[5])} km</li>`).join("")||"<li>—</li>"}</ul>
- <h4>Troškovi</h4><ul>${P.troskovi.map(r=>`<li>${r.map(esc).join(" · ")}</li>`).join("")||"<li>—</li>"}</ul>
+ <h4>Troškovi</h4>${[["kredit","Firmina kartica"],["gotovina","Gotovina ili moja kartica"],["bez","Bez računa"]].map(([k,l])=>P.troskovi[k].length?`<p><b>${l}</b></p><ul>${P.troskovi[k].map(r=>`<li>${[r.naziv,r.d,r.dr,r.sv].filter(Boolean).map(esc).join(" · ")}</li>`).join("")}</ul>`:"").join("")||"<ul><li>—</li></ul>"}
  <button class="cbtn" data-act="nalogPdf">📄 Napravi PDF</button><div id="n_pdf"></div></div>`;
  showPop("📄 Nalog "+ds(od)+" – "+ds(doo),h)};
 
@@ -183,8 +187,9 @@ window.nalogPdf=async function(){const N=NL;if(!N)return;const box=document.getE
   P.prik.forEach((r,i)=>{const[y1,y2]=py[i];T(p2,r[0],185.1,y1,8,true);T(p2,r[1],176.3,y2,8);T(p2,r[2],246.8,y2,8);T(p2,r[0],185.1+269.9,y1,8,true);T(p2,r[3],176.3+269.9,y2,8);T(p2,r[4],246.8+269.9,y2,8)});
   const mx=[[43.7,130],[178.9,40],[221.4,40],[263.8,40],[306.3,46],[356.6,60]];
   P.mesta.forEach((r,i)=>r.forEach((v,j)=>T(p2,v,mx[j][0],554.3-13.5*i,6.8,false,mx[j][1])));
-  const kx=[[309.8,95],[408.4,46],[459.0,48],[512,40]];
-  P.troskovi.forEach((r,i)=>r.forEach((v,j)=>T(p2,v,kx[j][0],245.6-14.3*i,6.5,false,kx[j][1])));
+  const KR=[["naziv",42.5,82],["d",130.5,40],["dr",175.5,38],["kar",218.5,40],["sv",263,40]],GT=[["naziv",309.8,82],["d",398,40],["dr",443.5,40],["sv",489.5,62]],
+   trT=(l,kol,y,n)=>l.slice(0,n).forEach((r,i)=>kol.forEach(([k,x,w])=>T(p2,r[k],x,y-14.27*i,6.5,false,w)));
+  trT(P.troskovi.kredit,KR,245.6,9);trT(P.troskovi.gotovina,GT,245.6,11);trT(P.troskovi.bez,GT,74.3,3);
   doc.setTitle(`Putni nalog ${ds(N._od)} – ${ds(N._do)} – ${N.ime}`);
   PDFB=await doc.save();
   const fn=`Putni nalog ${ds(N._od).replace(/\./g,"-")} do ${ds(N._do).replace(/\./g,"-")}.pdf`;
