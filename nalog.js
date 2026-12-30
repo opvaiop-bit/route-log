@@ -124,7 +124,7 @@ function buildN(od,doo,ime,ime2){
  // putarine zbirno po danu, državi i valuti; svaka vrsta plaćanja u svoju tabelu obrasca
  const PUT=/putarin|mostarin|tunel|\bmaut|\btoll|peage|péage|pedaggio|diodia/i,vlt=r=>(String(r.svota||"").toUpperCase().match(/[A-Z]{3}/)||["EUR"])[0],
   izn=v=>{let t=String(v??"").replace(/[^\d.,]/g,"");if(/,\d{1,2}$/.test(t))t=t.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}([.,]\d{3})+$/.test(t))t=t.replace(/[.,]/g,"");else t=t.replace(/,/g,"");const n=parseFloat(t);return isFinite(n)?n:null},
-  skr=t=>{const o=[],g={};(DB[t]||[]).filter(r=>!r.obrisano&&inP(r.datum)).sort((a,b)=>toISO(a.datum).localeCompare(toISO(b.datum))).forEach(r=>{const n=izn(r.svota),q={naziv:r.naziv||"",d:toISO(r.datum),dr:r.drzava||"",kar:r.tip_kartice||"",n,v:vlt(r),br:1};
+  skr=t=>{const o=[],g={};(DB[t]||[]).filter(r=>!r.obrisano&&inP(r.datum)).sort((a,b)=>toISO(a.datum).localeCompare(toISO(b.datum))).forEach(r=>{const n=izn(r.svota),q={naziv:r.naziv||"",d:toISO(r.datum),dr:r.drzava||"",kar:/^R$|routex|rutex|ruteks|\bOMV\b/i.test(r.tip_kartice||"")||t=="troskovi_kredit"&&/vinjet|vignet/i.test(r.naziv||"")?"R":r.tip_kartice||"",n,v:vlt(r),br:1};
    if(PUT.test(q.naziv)&&n!=null){const k=[q.d,q.dr,q.v].join("|");if(g[k]){g[k].n+=n;g[k].br++;return}g[k]=q}o.push(q)});
    return o.map(q=>({naziv:q.br>1?`Putarine (${q.br})`:q.naziv,d:ds(q.d),dr:q.dr,kar:q.kar,sv:q.n==null?"":q.n.toLocaleString("sr-RS",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:true})+" "+q.v}))};
  const tro={kredit:skr("troskovi_kredit"),gotovina:skr("troskovi_gotovina"),bez:skr("troskovi_bez_racuna")};

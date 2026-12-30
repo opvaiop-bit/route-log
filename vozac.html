@@ -126,7 +126,7 @@ const PROBA=/proba/.test(location.pathname);
 let INS=null;const naIk=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,iOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 addEventListener("beforeinstallprompt",e=>{if(PROBA)return;e.preventDefault();INS=e;if(S&&hi==0)glavni()});addEventListener("appinstalled",()=>{INS=null;if(S&&hi==0)glavni()});
 /* osvežavanje: pošalji što čeka, skini novu verziju mimo stare kopije, pa otvori ponovo */
-const VER="20261230071500";let NOVA=false;
+const VER="20261230072500";let NOVA=false;
 async function osvezi_sve(){ekran("Osvežavam…");try{await Promise.race([posalji(),new Promise(z=>setTimeout(z,5000))]);await Promise.race([Promise.all([location.pathname,"nalog.js"].map(u=>fetch(u,{cache:"reload"}))),new Promise(z=>setTimeout(z,8000))])}catch(e){}location.replace(location.pathname)}
 async function imaNova(){if(NOVA||!navigator.onLine)return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text(),m=t.match(/const VER="(\d+)"/);if(m&&m[1]>VER){NOVA=true;if(S&&hi==0)glavni()}}catch(e){}}
 setInterval(()=>{if(!document.hidden)imaNova()},9e5);setTimeout(imaNova,4000);
@@ -232,6 +232,7 @@ const VALD={BG:"EUR",CH:"CHF",CZ:"CZK",DK:"DKK",GB:"GBP",H:"HUF",MK:"MKD",BIH:"B
 const drzK=v=>{v=String(v||"").trim().toUpperCase();v={DE:"D",AT:"A",BE:"B",ES:"E",FR:"F",HU:"H",IT:"I",LU:"L",NO:"N",PT:"P",SE:"S",SI:"SLO",RS:"SRB",EL:"GR",FI:"FIN",EE:"EST",UK:"GB",ME:"MNE",BA:"BIH"}[v]||v;return DRZ.some(d=>d[0]&&d[0]==v)?v:""};
 const valOd=v=>{v=String(v||"").toUpperCase();return(v.match(/[A-Z]{3}/)||[/€/.test(v)?"EUR":"EUR"])[0]};
 const svota=(i,v)=>{const n=litOd(i);return n==null?null:n.toFixed(2)+" "+(v||"EUR")};
+const VINJ=/vinjet|vignet/i;
 const KAKO={troskovi_gotovina:"Gotovina ili moja kartica",troskovi_kredit:"Firmina kartica",troskovi_bez_racuna:"Bez računa"};
 const DANI=["nedelja","ponedeljak","utorak","sreda","četvrtak","petak","subota"];
 /* upis iz „Upiši“ u red tabele */
@@ -240,7 +241,8 @@ function uRed(x){const v=x.v,d=isoD(new Date(x.ts)),t=hm(x.ts),dan=DANI[new Date
  if(/zakacio|otkacio|sati/.test(x.k)){const c=trenutna();return["zamena_prikolice","zpa",{tip:{zakacio:"zakačena",otkacio:"otkačena",sati:"očitavanje agregata"}[x.k],reg_broj_prikolice:T(v.reg),datum:d,dan,vreme:t,mesto:S.mesto||null,coord:GPS?GPS.map(n=>n.toFixed(7)).join(","):null,garnter_broj:c&&c.g||"",radni_sati_agregata:K(v.sati),kolicina_goriva:T(v.gorivo),broj_paleta_sa_robom:I(v.roba),broj_praznih_paleta:I(v.prazne),broj_adr_sipki:I(v.sipke)}]}
  if(x.k=="palete")return["zamena_paleta","pala",{garnter_broj:v.tura||"",predato:I(v.predato),primljeno:I(v.primljeno),datum:d,dan,vreme:t,napomena:T(v.mesto)}];
  if(x.k=="crni")return["troskovi_bez_racuna","ta",{naziv:T(v.naziv),svota:svota(v.iznos,v.valuta),datum:T(v.datum)||d,drzava:T(v.drzava)}];
- if(x.k=="trosak")return[Object.keys(KAKO).find(k=>KAKO[k]==v.placeno)||"troskovi_gotovina","ta",{naziv:T(v.naziv),svota:T(v.iznos),datum:T(v.datum)||d,drzava:T(v.drzava)}];
+ /* vinjeta i sve što je plaćeno Ruteksom ide na kredit, sa oznakom R */
+ if(x.k=="trosak"){const R=VINJ.test(v.naziv||"")||x.h&&x.h.rutex,t=Object.keys(KAKO).find(k=>KAKO[k]==v.placeno)||"troskovi_gotovina";return[t,"ta",{naziv:T(v.naziv),svota:T(v.iznos),datum:T(v.datum)||d,drzava:T(v.drzava),...(t=="troskovi_kredit"&&R?{tip_kartice:"R"}:{})}]}
  if(/^dod/.test(x.k)){const u=x.k=="dodut",g=x.novi?{uz:x.uz,garnter:x.tu.g||null,...(x.h||{})}:x.h||{};return["zadaci","za",u?{...g,pu_addr:T(v.a),pu_date:T(v.d),pu_time:T(v.v),loadno:T(v.l)}:{...g,de_addr:T(v.a),de_date:T(v.d),de_time:T(v.v),de_broj:T(v.l)}]}
  if(x.k=="zadatak")return["zadaci","za",{pu_addr:T(v.ut),pu_date:T(v.utd),pu_time:T(v.utv),de_addr:T(v.is),de_date:T(v.isd),de_time:T(v.isv),garnter:T(v.g),loadno:T(v.l),de_broj:T(v.ib),notes:T(v.nap),tekst:T(v.tx),...(x.h||{})}];
  return["stanje","sta",{tip:x.k=="pocetno"?"početno":"krajnje",datum:d,vreme:t,tk:T(v.tk),km:km(v.km),kompjuter_l:L(v.komp),gorivo_rez:L(v.rez),gorivo_podeok:T(v.igla),gorivo_pun:L(v.pun),adblue_l:L(v.adb),adblue_podeok:T(v.iglaA),adblue_pun:L(v.punA),motor_h:K(v.motor),tp:T(v.reg),agregat_h:K(v.sati),gorivo_agregat:T(v.gorivo),mesto:S.mesto||null}]}
@@ -423,7 +425,7 @@ const VR={
  palete:{ime:"Zamena paleta",foto:"Slikaj paletni list",p:[["predato","Predao","n"],["primljeno","Primio","n"],["tura","Za koju turu","tura"],["mesto","Napomena",""]],
   uput:`Na slici je dokument o zameni paleta (paletni list, CMR). Vrati SAMO JSON (null ako nema): {"garnter_broj":"","datum":"YYYY-MM-DD","vreme":"HH:MM","predato":"broj","primljeno":"broj","napomena":"kratko"}`,iz:d=>({predato:d.predato,primljeno:d.primljeno,mesto:d.napomena})},
  trosak:{ime:"Trošak",foto:"Slikaj račun",p:[["naziv","Šta je plaćeno",""],["iznos","Iznos i valuta",""],["datum","Datum","dat"],["drzava","Država",DRZ],["placeno","Kako",["Gotovina ili moja kartica","Firmina kartica"]]],
-  uput:`Na slici je račun (putarina, parking, autohof, tuš, ostalo). Vrati SAMO JSON (null ako nema): {"naziv":"kratko na srpskom: putarina, parking, autohof, tuš, ostalo","datum":"YYYY-MM-DD","drzava":"oznaka države","iznos":"ukupno, broj","valuta":"EUR/HUF/...","placeno":"gotovina ili kartica","napomena":"kratko"}`,iz:d=>({naziv:d.naziv,iznos:[d.iznos,d.valuta].filter(Boolean).join(" "),datum:datI(d.datum),drzava:drzK(d.drzava),placeno:/routex/i.test(d.placeno||"")?"Firmina kartica":null})},
+  uput:`Na slici je račun (putarina, parking, autohof, tuš, ostalo). Vrati SAMO JSON (null ako nema): {"naziv":"kratko na srpskom: vinjeta, putarina, parking, autohof, tuš, ostalo","datum":"YYYY-MM-DD","drzava":"oznaka države","iznos":"ukupno, broj","valuta":"EUR/HUF/...","placeno":"gotovina, kartica, ili routex ako je Routex, OMV ili firmina kartica za gorivo (Fuel-/Fleet card)","napomena":"kratko"}`,h:d=>/routex/i.test(d.placeno||"")||VINJ.test(d.naziv||"")?{rutex:1}:{},iz:d=>({naziv:d.naziv,iznos:[d.iznos,d.valuta].filter(Boolean).join(" "),datum:datI(d.datum),drzava:drzK(d.drzava),placeno:/routex/i.test(d.placeno||"")||VINJ.test(d.naziv||"")?"Firmina kartica":null})},
  crni:{ime:"Trošak bez računa",p:[["naziv","Šta je plaćeno",""],["iznos","Iznos","l"],["valuta","Valuta",VALS],["drzava","Država",DRZ],["datum","Datum","dat"]]},
  sati:{ime:"Radni sati agregata",foto:"Slikaj ekran agregata",p:[["reg","Prikolica",""],["sati","Radni sati agregata","km"],["gorivo","Gorivo agregata",""]]}};
 const PSt=[["tk","Tegljač, registracija",""],["km","Kilometri","km"],["komp","Kompjuter (l)","l"],["igla","Gorivo, kazaljka","igla"],["pun","Pun rezervoar (l)","l"],["rez","U rezervoaru (l)","l"],["iglaA","AdBlue, kazaljka","igla"],["punA","Pun AdBlue (l)","l"],["adb","U AdBlue (l)","l"],["motor","Motor, radni sati","km"],["reg","Prikolica, registracija",""],["sati","Agregat, radni sati","km"],["gorivo","Agregat, gorivo","l"]];
@@ -541,7 +543,7 @@ async function citajRac(fs){const n=fs.length,los=[];let nov_=0;ekran("Čitam ra
  for(let i=0;i<n;i++){const h=A.querySelector("p.h");if(t==tok&&h&&n>1)h.textContent="slika "+(i+1)+" od "+n;
   try{const d=await citaj(fs[i],RACUNI,await uvecano(fs[i])),l=(Array.isArray(d.racuni)?d.racuni:[]).filter(r=>r&&typeof r=="object"&&(ima(r.iznos)||ima(r.datum)||ima(r.mesto)));if(!l.length)throw new Error("nijedan račun se ne vidi jasno");
    const u=parseInt(d.ukupno_na_slici,10);if(u>l.length)RNAP.push("Na jednoj slici ima "+u+" papira, a pročitano je "+l.length+".");
-   l.forEach(r=>{const dr=drzK(r.drzava),q={naziv:String(r.vrsta||"ostalo").toLowerCase(),datum:datI(r.datum),vreme:vrm(r.vreme),drzava:dr,iznos:ima(r.iznos)?String(r.iznos):"",valuta:ima(r.valuta)?valOd(r.valuta):VALD[dr]||"EUR",mesto:ima(r.mesto)?String(r.mesto):"",kako:/da|yes/i.test(r.routex||"")?"troskovi_kredit":""};RAC.push(q);nov_++;if(/gorivo|adblue|dizel/.test(q.naziv)||rDupli(q)==2)q.ne=1});pamR()}
+   l.forEach(r=>{const dr=drzK(r.drzava),q={naziv:String(r.vrsta||"ostalo").toLowerCase(),datum:datI(r.datum),vreme:vrm(r.vreme),drzava:dr,iznos:ima(r.iznos)?String(r.iznos):"",valuta:ima(r.valuta)?valOd(r.valuta):VALD[dr]||"EUR",mesto:ima(r.mesto)?String(r.mesto):"",kako:/da|yes/i.test(r.routex||"")||VINJ.test(r.vrsta||"")?"troskovi_kredit":""};RAC.push(q);nov_++;if(/gorivo|adblue|dizel/.test(q.naziv)||rDupli(q)==2)q.ne=1});pamR()}
   catch(e){los.push({f:fs[i],e:e.message})}}
  RLOS=los;if(t==tok)rep(racuni);else if(nov_)traka()}
 function racuni(){if(!RAC.length)RAC=seti("rac")||[];const moj=()=>{RNAP=[];};
@@ -559,7 +561,7 @@ function racuni(){if(!RAC.length)RAC=seti("rac")||[];const moj=()=>{RNAP=[];};
  const w=el("label","Kako je plaćeno","i"),q=el("select",null,"",w);[["troskovi_gotovina","Gotovina ili moja kartica"],["troskovi_kredit","Firmina kartica"]].forEach(([a,b])=>{el("option",b,"",q).value=a});
  const er=el("p","","err");er.setAttribute("aria-live","polite");
  btn("Sačuvaj "+za.length,"g",()=>{if(!za.length)return er.textContent="Nema nijednog računa za upis.";const f=za.filter(r=>rFali(r).length);if(f.length)return er.textContent="Narandžastima nešto fali ("+f.length+"). Dodirni ih i dopuni, ili izbaci.";
-  za.forEach(r=>pisi("ins",r.kako||q.value,nId("ta"),{naziv:r.naziv,datum:r.datum,drzava:r.drzava||null,svota:svota(r.iznos,r.valuta),napomena:[r.vreme,r.mesto].filter(Boolean).join(", ")||null}));RAC=[];RLOS=[];RNAP=[];pamR();kraj()},"upisuje u troškove");
+  za.forEach(r=>pisi("ins",r.kako||q.value,nId("ta"),{naziv:r.naziv,datum:r.datum,drzava:r.drzava||null,svota:svota(r.iznos,r.valuta),napomena:[r.vreme,r.mesto].filter(Boolean).join(", ")||null,...(r.kako=="troskovi_kredit"?{tip_kartice:"R"}:{})}));RAC=[];RLOS=[];RNAP=[];pamR();kraj()},"upisuje u troškove");
  btn("Odbaci sve","x",()=>{if(confirm("Da odbacim sve pročitane račune? Ništa se ne upisuje.")){RAC=[];RLOS=[];RNAP=[];pamR();rep(racuni)}})}
 function racun(r){ekran("Račun","","upis");polje("Šta je plaćeno","r_naziv",r.naziv,"text","s");const w=el("div",null,"row");polje("Iznos","r_iznos",r.iznos,"text","",w).inputMode="decimal";
  const iz=(l,id,op,v)=>{const w=el("label",l,"i"),q=el("select",null,"",w);q.id=id;op.forEach(([a,b])=>{el("option",b,"",q).value=a});if(![...q.options].some(o=>o.value==v))el("option",v,"",q).value=v;q.value=v};
@@ -634,6 +636,7 @@ function forma(x,novi){
   if(t=="dat"){red=null;const i=polje(l,"p_"+n,datI(x.v[n]),"date","s");i.oninput=()=>diran.add(n);return}
   const broj=!!t;if(broj&&(!red||red.children.length>1))red=el("div",null,"row");if(!broj)red=null;
   const i=polje(l,"p_"+n,x.v[n],"text",broj?"":"s",broj?red:A);if(broj)i.inputMode="decimal";if(/^pun/.test(n))i.placeholder="upiši";if(/pocetno|krajnje/.test(x.k)&&(n=="rez"||n=="adb"))i.placeholder="računa se";i.oninput=()=>{diran.add(n);if(n=="pun"||n=="punA")preracun()};if(n=="pun")el("p","Koliko staje pun upišeš jednom, a litre onda izračuna sama.","h");if(n=="tk"&&/pocetno|krajnje/.test(x.k))i.onchange=()=>{pokupi();zapamceno(x.v);izIgle(x.v);["pun","punA","rez","adb"].forEach(m=>$("p_"+m).value=x.v[m]??"")}});
+ if(x.k=="trosak"){const i=$("p_naziv"),q=$("p_placeno");i.addEventListener("input",()=>{if(!diran.has("placeno")&&VINJ.test(i.value))q.value="Firmina kartica"})}
  if(!zad&&!/trosak|crni/.test(x.k))polje("Vreme","p_vr",hm(x.ts),"time");
  const er=el("p","","err");er.setAttribute("aria-live","polite");let sig=false;
  const b=btn("Sačuvaj","g",()=>{pokupi();
