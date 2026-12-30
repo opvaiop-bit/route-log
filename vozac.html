@@ -126,7 +126,7 @@ const PROBA=/proba/.test(location.pathname);
 let INS=null;const naIk=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,iOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 addEventListener("beforeinstallprompt",e=>{if(PROBA)return;e.preventDefault();INS=e;if(S&&hi==0)glavni()});addEventListener("appinstalled",()=>{INS=null;if(S&&hi==0)glavni()});
 /* osvežavanje: pošalji što čeka, skini novu verziju mimo stare kopije, pa otvori ponovo */
-const VER="20261229153500";let NOVA=false;
+const VER="20261230065500";let NOVA=false;
 async function osvezi_sve(){ekran("Osvežavam…");try{await Promise.race([posalji(),new Promise(z=>setTimeout(z,5000))]);await Promise.race([Promise.all([location.pathname,"nalog.js"].map(u=>fetch(u,{cache:"reload"}))),new Promise(z=>setTimeout(z,8000))])}catch(e){}location.replace(location.pathname)}
 async function imaNova(){if(NOVA||!navigator.onLine)return;try{const t=await(await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text(),m=t.match(/const VER="(\d+)"/);if(m&&m[1]>VER){NOVA=true;if(S&&hi==0)glavni()}}catch(e){}}
 setInterval(()=>{if(!document.hidden)imaNova()},9e5);setTimeout(imaNova,4000);
@@ -178,6 +178,7 @@ setInterval(sync,45e3);addEventListener("online",sync);
 /* šta znači tip upisa, i iz sadašnje aplikacije i iz ove */
 function tipK(t){t=String(t||"").toLowerCase();const rad=/početak radnog|kraj (dnevnog|nedeljnog) odmora/.test(t);
  if(/^ukrcavanje/.test(t))return["ukrcaj"];if(/^iskrcavanje/.test(t))return["iskrcaj"];
+ if(/^početak (utovara|istovara)/.test(t))return["pocui"];if(/^kraj (utovara|istovara)\s*$/.test(t))return["krajui"];
  if(/zamena voz/.test(t))return["zamena"];
  if(/kraj radnog|početak (dnevnog|nedeljnog)? ?odmora/.test(t))return["zatvori"];
  if(rad)return/polazak|početak vožnje/.test(t)?["otvori","polazak"]:["otvori"];
@@ -191,12 +192,14 @@ const idBr=id=>parseFloat((String(id).match(/\d+(\.\d+)?/)||[0])[0])||0;
 const tsR=(d,v,id)=>{d=datI(d);if(!d)return idBr(id)*1000;v=vrm(v);if(!v){const x=new Date(idBr(id)*1000);v=isoD(x)==d?hm(x):"12:00"}return new Date(d+"T"+v).getTime()};
 function stanje(){const od=Date.now()-6*864e5,app=(id,p)=>new RegExp("^"+p+"\\d").test(id);
  const l=(DB.kilometraza||[]).map(r=>({r,ts:tsR(r.date,r.time,r.id)})).filter(x=>x.ts>od).sort((a,b)=>a.ts-b.ts||(a.r.redni_broj||1e9)-(b.r.redni_broj||1e9)||idBr(a.r.id)-idBr(b.r.id));
- const s={st:"odmor",open:null,who:0,ps:null,tip:"",brod:null,evs:[],two:POS.length>0};
+ const s={st:"odmor",open:null,who:0,ps:null,tip:"",ui:0,brod:null,evs:[],two:POS.length>0};
  for(const{r,ts}of l)for(const k of tipK(r.tip)){const e={k,ts,km:kmOd(r.km),id:r.id,app:app(r.id,"ka"),who:r.za_volanom!=null&&POS[0]&&String(POS[0].id)==String(r.za_volanom)?1:0,ps:null,ime:IME[k]+(k=="dolazak"&&r.mesto?", "+(grad(r.mesto)||r.mesto):"")};
   if(k=="otvori"){s.st="stoji";s.open=ts}
   if(/polazak|nastavak|zamena/.test(k)){if(s.st=="odmor")s.open=ts;s.st="vozi";s.who=e.who}
-  if(k=="polazak")s.tip="";
-  if(k=="dolazak"){if(s.st=="odmor")s.open=ts;s.st="stoji";s.tip=(String(r.tip).match(/utovar|istovar/i)||[""])[0].toLowerCase()}
+  if(k=="polazak"){s.tip="";s.ui=0}
+  if(k=="pocui"){s.tip=String(r.tip).match(/utovar|istovar/i)[0].toLowerCase();s.ui=ts;e.ime="Početak "+s.tip+"a"}
+  if(k=="krajui"){e.ime="Kraj "+String(r.tip).match(/utovar|istovar/i)[0].toLowerCase()+"a";s.tip="";s.ui=0}
+  if(k=="dolazak"){if(s.st=="odmor")s.open=ts;s.st="stoji";s.ui=0;s.tip=(String(r.tip).match(/utovar|istovar/i)||[""])[0].toLowerCase()}
   if(k=="pauza"&&s.st!="pauza"){e.ps=s.ps=s.st;s.st="pauza"}
   if(k=="krajpauze")s.st="stoji";
   if(k=="ukrcaj"){e.ps=s.st;if(s.st!="odmor")s.st="stoji";s.brod={ts,voz:/voz/i.test(r.tip),l:r.notes||""}}
@@ -289,10 +292,13 @@ function dvoje(){const st=S.st,v=st=="vozi";
  if(v){const q=el("div",null,"row");btn("Dolazak","d",()=>go(()=>slikaj("dolazak")),"stigli smo",q);btn("Pauza","d z",()=>go(()=>slikaj("pauza")),"pa vozimo dalje",q)}
  if(st=="stoji"){const q=el("div",null,"row");btn("Pauza","d z",()=>go(()=>slikaj("pauza")),"",q);btn("Zatvori vreme","d x",()=>go(()=>slikaj("zatvori")),"kraj rada",q)}
  if(st=="odmor"){btn("Otvori vreme","d",()=>go(()=>slikaj("otvori")),"ako još ne krećete");const q=el("div",null,"row");btn("Preuzimam kamion","",()=>go(()=>nov("pocetno")),"početno stanje",q);btn("Predajem kamion","x",()=>go(()=>nov("krajnje")),"krajnje stanje",q)}
- if(!v)vodDugmad(vodTure(trenutna()))}
+ uiDug();if(!v)vodDugmad(vodTure(trenutna()))}
 /* brod ili voz iz poruke dispečera, stoji u uputstvima ture kao „Brod: linija, relacija, datum vreme“ */
 const brodTure=t=>{if(!t)return"";const m=[...t.ids.map(i=>(DB.zadaci.find(z=>z.id==i)||{}).notes||"").join("\n").matchAll(/(?:^|[\s|.])((?:Brod|Voz):?\s+(?=[A-ZČĆŠŽĐ])[^|\n]+)/g)];return m.length?m[m.length-1][1].trim().replace(/\.$/,""):""};
 const ukrc=()=>{const bt=trenutna(),bl=brodTure(bt);if(bl&&!S.evs.some(e=>e.k=="ukrcaj"&&isoD(new Date(e.ts))>=bt.od))btn("Ukrcavanje","d",()=>go(()=>slikaj("ukrcaj")),bl)};
+/* početak i kraj utovara ili istovara: jedan dodir, bez slike i bez kilometara; polazak je posebno */
+function uiDug(){if(!S.tip||S.st=="vozi"||S.brod)return false;const n=S.tip+"a",p=!S.ui;
+ btn((p?"Početak ":"Kraj ")+n,"g",()=>{gps();upisi({k:p?"pocui":"krajui",sta:n,ts:Date.now(),km:S.km,who:0},null)},p?"samo dodir, bez slike":"počelo u "+hm(S.ui)+", samo dodir");return true}
 /* glavni ekran */
 function glavni(){
  const st=S.st,n=S.mesto||"";
@@ -303,10 +309,11 @@ function glavni(){
  else{ekran({odmor:"Na odmoru",stoji:"Vreme otvoreno",vozi:S.two?"Vozi: "+imeV(S.who):"Voziš",pauza:"Pauza"}[st],st=="vozi"?(trenutna()?"Trenutna tura: "+trenutna().ime:""):n,"pocetak");
  if(S.two&&st!="vozi")btn("✔ Dvojna posada: "+imeV(0)+" i "+imeV(1),"",()=>go(posada),"uključena, na polasku pita ko vozi");
  if(st!="odmor"){const s=el("p",null,"sum v");s.textContent=(S.two?[0,1].map(j=>imeV(j)+": vožnja "+du(vozio(j))).join("\n"):"Vožnja danas "+du(vozio(0)))+"\nRad od "+hm(S.open)+": "+du((Date.now()-S.open)/6e4)}
+ const ui=uiDug();
  if(st!="vozi")vodDugmad(vodTure(trenutna()));
  if(st=="odmor")btn("Otvori vreme","g",()=>go(()=>slikaj("otvori")),"početak rada");
  if(st=="odmor"){const q=el("div",null,"row");btn("Preuzimam kamion","d",()=>go(()=>nov("pocetno")),"početno stanje",q);btn("Predajem kamion","d x",()=>go(()=>nov("krajnje")),"krajnje stanje",q)}
- if(st=="stoji"){btn("Polazak","g",()=>S.tip?go(pitaj):ko("polazak"),"početak vožnje");btn("Pauza","d z",()=>go(()=>slikaj("pauza")));btn("Zatvori vreme","d x",()=>go(()=>slikaj("zatvori")),"kraj rada")}
+ if(st=="stoji"){btn("Polazak",ui?"d":"g",()=>S.tip?go(pitaj):ko("polazak"),"početak vožnje");btn("Pauza","d z",()=>go(()=>slikaj("pauza")));btn("Zatvori vreme","d x",()=>go(()=>slikaj("zatvori")),"kraj rada")}
  if(st=="vozi"){btn("Dolazak","g",()=>go(()=>slikaj("dolazak")),"kraj vožnje");btn("Pauza","g z",()=>go(()=>slikaj("pauza")),"stajem, pa vozim dalje");if(S.two)btn("Zamena vozača","d",()=>go(()=>slikaj("zamena","",1-S.who)),"za volan seda: "+imeV(1-S.who))}
  if(st=="pauza")S.ps=="vozi"?btn("Nastavi vožnju","g",()=>ko("nastavak"),"kraj pauze"):btn("Kraj pauze","g",()=>go(()=>slikaj("krajpauze")));
  ukrc()}
@@ -371,7 +378,7 @@ function potvrda(x,d){
 const TIPU={otvori:"početak radnog vremena",zatvori:"kraj radnog vremena / početak dnevnog odmora",pauza:"pauza",nastavak:"kraj pauze / nastavak vožnje",krajpauze:"kraj pauze",zamena:"zamena vozača za volanom"};
 
 function upisi(e,m){const id=nId("ka"),usput=/krcaj|zamena/.test(e.k)||e.k=="dolazak"&&!m||e.k=="pauza"&&S.st=="vozi";
- const tip=TIPU[e.k]||(e.k=="ukrcaj"?"ukrcavanje na "+(e.voz?"voz":"brod"):e.k=="iskrcaj"?"iskrcavanje "+(S.brod&&S.brod.voz?"iz voza":"sa broda"):e.k=="polazak"?(e.dod=="utovareno"?"kraj utovara / polazak":e.dod=="istovareno"?"kraj istovara / polazak":"polazak / početak vožnje"):m?"dolazak na "+m.tip:"dolazak na parking");
+ const tip=TIPU[e.k]||(e.k=="pocui"?"početak "+e.sta:e.k=="krajui"?"kraj "+e.sta:e.k=="ukrcaj"?"ukrcavanje na "+(e.voz?"voz":"brod"):e.k=="iskrcaj"?"iskrcavanje "+(S.brod&&S.brod.voz?"iz voza":"sa broda"):e.k=="polazak"?(e.dod=="utovareno"?"kraj utovara / polazak":e.dod=="istovareno"?"kraj istovara / polazak":"polazak / početak vožnje"):m?"dolazak na "+m.tip:"dolazak na parking");
  const g=GPS,mesto=m?m.a:usput?(g?poznato(g):""):S.mesto;
  pisi("ins","kilometraza",id,{tip,date:isoD(new Date(e.ts)),time:hm(e.ts),mesto:mesto||null,coord:g?g.map(n=>n.toFixed(7)).join(","):null,km:e.km==null?"":String(Math.round(e.km)),notes:e.voznja||e.linija||null,za_volanom:S.two&&e.who?POS[0].id:null});
  if(!g||usput&&!mesto)(async()=>{let p=g;for(let i=0;!p&&i<15;i++){await new Promise(z=>setTimeout(z,1000));p=GPS}if(!p)return;const c={};if(!g)c.coord=p.map(n=>n.toFixed(7)).join(",");if(usput&&!mesto)c.mesto=poznato(p)||await saMape(p)||null;if(!DB.kilometraza.some(x=>x.id==id))return;pisi("upd","kilometraza",id,c);if(hi==0)glavni()})();
@@ -743,7 +750,7 @@ function stavka(l,j){const x=stavke().find(y=>y.id==l[j].id&&y.t==l[j].t);if(!x)
  const i=TURE.findIndex(t=>pripada(x,t));if(i>=0)btn("Tura: "+TURE[i].ime,"t",()=>go(()=>tura(i)),datumi(TURE[i]));
  const r=el("div",null,"row");if(j<l.length-1)btn("Starije","d",()=>rep(()=>stavka(l,j+1)),"",r);if(j>0)btn("Novije","d",()=>rep(()=>stavka(l,j-1)),"",r)}
 /* ispravka bilo kog upisa: menja se samo ono što je zaista promenjeno, staro ostaje u istoriji */
-const TIPV=["početak radnog vremena","polazak / početak vožnje","dolazak na utovar","početak utovara","kraj utovara / polazak","dolazak na istovar","početak istovara","kraj istovara / polazak","dolazak na parking","pauza","kraj pauze / nastavak vožnje","kraj pauze","zamena vozača za volanom","ukrcavanje na brod","iskrcavanje sa broda","ukrcavanje na voz","iskrcavanje iz voza","prelaz granice","kraj radnog vremena / početak dnevnog odmora","kraj radnog vremena / početak nedeljnog odmora"];
+const TIPV=["početak radnog vremena","polazak / početak vožnje","dolazak na utovar","početak utovara","kraj utovara","kraj utovara / polazak","dolazak na istovar","početak istovara","kraj istovara","kraj istovara / polazak","dolazak na parking","pauza","kraj pauze / nastavak vožnje","kraj pauze","zamena vozača za volanom","ukrcavanje na brod","iskrcavanje sa broda","ukrcavanje na voz","iskrcavanje iz voza","prelaz granice","kraj radnog vremena / početak dnevnog odmora","kraj radnog vremena / početak nedeljnog odmora"];
 const DV=[["datum","Datum","dat"],["vreme","Vreme","vr"]],NAP=["napomena","Napomena","tx"];
 const POLJA={voznja:[["tip","Šta je bilo",TIPV],["date","Datum","dat"],["time","Vreme","vr"],["km","Kilometri","km"],["mesto","Mesto",""],["notes","Napomena","tx"]],
  gorivo:[["date","Datum","dat"],["time","Vreme","vr"],["gorivo_k","Dizel (l)","l"],["adblue","AdBlue (l)","l"],["gorivo_p","Za agregat (l)","l"],["km","Kilometri","km"],["tk","Tegljač",""],["tp","Prikolica",""],["nacin","Način plaćanja",[["","Nije upisano"],["G","G, firmina pumpa"],["R","R, Routex"],["AS24","AS24"],["Q8","Q8"]]],["notes","Mesto i napomena","tx"]],
@@ -806,7 +813,7 @@ function posada(){const m=S.st=="odmor"||S.st=="stoji";ekran(S.two?"✔ Dvojna p
  qrKod("Drugi telefon",["Drugi telefon slika ovaj kod kamerom i otvori link.","Prijavi se ISTIM mejlom i lozinkom kao na prvom telefonu.",INST]);
  el("p","Oba telefona rade isto. Što jedno upiše, drugo vidi za manje od minuta. Dovoljno je da jedno pritisne dugme.")}
 function pomoc(){ekran("Pomoć","","-");const d=el("div",null,"help");
- [["Dan od početka do kraja",["Otvori vreme: početak rada.","Polazak: kad kreneš. Dolazak: kad stigneš.","Pauza: kad staneš, pa voziš dalje. Posle nje te čeka „Nastavi vožnju“.","Zatvori vreme: kraj rada. Tada te pita koliko si vozio."]],
+ [["Dan od početka do kraja",["Otvori vreme: početak rada.","Polazak: kad kreneš. Dolazak: kad stigneš.","Kad si na utovaru ili istovaru, pojavi se „Početak istovara“, pa „Kraj istovara“. Samo dodir, bez slike. Polazak pritisneš tek kad napustiš mesto.","Pauza: kad staneš, pa voziš dalje. Posle nje te čeka „Nastavi vožnju“.","Zatvori vreme: kraj rada. Tada te pita koliko si vozio."]],
   ["Dvojna posada",["Na početku su dva velika imena. Dodirneš ime onog ko seda za volan, i to je sve: polazak, nastavak posle pauze ili zamena.","Pritiska onaj koji ne vozi.","Kad stignete, „Dolazak“. Bez njega aplikacija misli da i dalje vozite."]],
   ["Slika",["Posle svakog dugmeta slikaš sat, a aplikacija pročita vreme i kilometre. Proveriš i pritisneš „U redu“.","Bez slike može uvek. Tada važi vreme sa telefona.","Slika treba da je oštra, prava i bez odsjaja."]],
   ["Upiši",["Gorivo, trošak, palete, prikolica, sati agregata i nova tura mogu uvek, i dok voziš i dok spavaš.","Što ne znaš, ostavi prazno. Stoji narandžasto kao nedovršeno dok ne dopuniš.","Kad sedneš u kamion, na primer posle odmora, na početku je „Preuzimam kamion“. Kad ga ostavljaš, „Predajem kamion“. To su prvi i poslednji podaci u nalogu.","Gorivo i AdBlue: izabereš gde je kazaljka i koliko staje pun rezervoar, a litre izračuna sama. Pun rezervoar pamti za svaki kamion."]],
